@@ -50,6 +50,7 @@ i.collectible { background: var(--collectible); } i.disputed { background: var(-
 
 /* Typed text can hold a long link: break it instead of widening the page. */
 .next, .status, .next-action, .suggestion, .history, .saved, .empty { overflow-wrap: anywhere; }
+.detail, .action-form { grid-template-columns: minmax(0, 1fr); }
 
 .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 10px 0 14px; }
