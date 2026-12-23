@@ -55,37 +55,58 @@ export function assess(c: CaseState, today: ISODate): Assessment {
   }
 
   const amount = formatMoney(c.invoice.amountCents)
-  const { next } = c
+  const { plan, checkBack } = c
 
-  // A later next action must not hide a promise that broke after that action was set.
-  const brokeSince = money === 'collectible' && c.promisedFor !== null && !!next?.setOn && next.setOn <= c.promisedFor
-
-  if (next && next.dueDate > today && !brokeSince) {
-    const who = next.kind === 'check_back' ? 'reply' : next.owner === 'operator' ? 'your planned action' : 'account manager'
+  // A plan that has reached its date is unfinished work until someone records the result.
+  if (plan && plan.dueDate <= today) {
+    const late = daysBetween(plan.dueDate, today)
+    const mine = plan.owner === 'operator'
     return {
-      ...base, tier: 'waiting', status: `Waiting for ${who} until ${formatDate(next.dueDate)}`,
-      suggestion: null,
+      ...base,
+      tier: late > 0 ? 'act_first' : openTier(c, money, daysOverdue),
+      status: late > 0 ? `Planned action ${plural(late, 'day')} late` : 'Planned for today, not done',
+      suggestion: { title: mine ? `Finish: ${plan.action}` : `Ask the account manager for the result of: ${plan.action}`, form: 'action_completed' },
       why: {
         recoverability: recoverability(c, money, amount),
-        urgency: `Nothing is due before ${formatDate(next.dueDate)}. It returns to the queue that day if still open.`,
-        relationship: 'A next step is already set. Another contact now would cut across it.',
+        urgency: late > 0 ? `This was due ${formatDate(plan.dueDate)} and has no recorded result.` : 'It is due today. Planning it does not count as doing it.',
+        relationship: mine ? 'We set this step ourselves. Finish it before starting something else with this customer.' : 'The account manager owns the conversation. Check with them before contacting the customer.',
       },
     }
   }
 
-  // A plan that has reached its date is unfinished work until someone records the result.
-  if (next?.kind === 'planned' && next.dueDate <= today) {
-    const late = daysBetween(next.dueDate, today)
-    const mine = next.owner === 'operator'
+  // From here a plan can only be in the future. Whatever comes first brings the invoice back.
+  const waits: { until: ISODate; setOn: ISODate | null; status: string }[] = []
+  if (plan) waits.push({ until: plan.dueDate, setOn: plan.setOn, status: `Waiting for ${plan.owner === 'operator' ? 'your planned action' : 'account manager'} until ${formatDate(plan.dueDate)}` })
+  if (checkBack && checkBack.on > today) waits.push({ until: checkBack.on, setOn: checkBack.setOn, status: checkBack.replied ? `Replied, check back on ${formatDate(checkBack.on)}` : `Waiting for reply until ${formatDate(checkBack.on)}` })
+  const wait = waits.sort((a, b) => a.until.localeCompare(b.until))[0]
+
+  // A later next step must not hide a promise that broke after that step was set...
+  const brokeSince = money === 'collectible' && c.promisedFor !== null && waits.every((w) => w.setOn !== null && w.setOn <= c.promisedFor!)
+  // ...nor a live promise that runs out before it.
+  const promiseEndsFirst = money === 'promised' && !!wait && c.promisedFor! < wait.until
+  const checkBackDue = !!plan && !!checkBack && checkBack.on <= today && money !== 'promised'
+
+  if (wait && !brokeSince && checkBackDue) {
+    const manager = plan.owner === 'account_manager'
     return {
-      ...base,
-      tier: late > 0 ? 'act_first' : money === 'disputed' ? 'unblock' : isAtRisk(c, money, daysOverdue) ? 'act_first' : 'routine',
-      status: late > 0 ? `Planned action ${plural(late, 'day')} late` : 'Planned for today, not done',
-      suggestion: { title: mine ? `Finish: ${next.action}` : `Ask the account manager for the result of: ${next.action}`, form: 'action_completed' },
+      ...base, tier: openTier(c, money, daysOverdue), status: 'Time to check back, planned action still open',
+      suggestion: { title: 'Look for a reply and log what happened', form: 'followup_logged' },
       why: {
         recoverability: recoverability(c, money, amount),
-        urgency: late > 0 ? `This was due ${formatDate(next.dueDate)} and has no recorded result.` : 'It is due today. Planning it does not count as doing it.',
-        relationship: mine ? 'We set this step ourselves, so the customer may be expecting it.' : 'The account manager owns the conversation. Check with them before contacting the customer.',
+        urgency: `You set ${formatDate(checkBack.on)} to check back. ${manager ? 'The account manager' : 'You'} also ${manager ? 'has' : 'have'} an action open until ${formatDate(plan.dueDate)}.`,
+        relationship: manager ? 'The account manager is working on this too. Check with them before contacting the customer.' : 'Look for an answer first, so the customer is not contacted twice about the same thing.',
+      },
+    }
+  }
+
+  if (wait && !brokeSince && !promiseEndsFirst) {
+    return {
+      ...base, tier: 'waiting', status: wait.status,
+      suggestion: null,
+      why: {
+        recoverability: recoverability(c, money, amount),
+        urgency: `Nothing is due before ${formatDate(wait.until)}. It returns to the queue that day if still open.`,
+        relationship: 'A next step is already set. Another contact now would cut across it.',
       },
     }
   }
@@ -142,7 +163,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
           },
           why: {
             recoverability: recoverability(c, money, amount),
-            urgency: `Only ${plural(daysOverdue, 'day')} overdue, but if the invoice is wrong the customer cannot pay it.`,
+            urgency: `${daysOverdue < AGED_DAYS ? 'Only ' : ''}${plural(daysOverdue, 'day')} overdue, but if the invoice is wrong the customer cannot pay it.`,
             relationship: 'The mistake may be ours. Check before asking for money or bringing in the account manager.',
           },
         }
@@ -161,6 +182,18 @@ export function assess(c: CaseState, today: ISODate): Assessment {
     }
   }
 
+  if (c.unanswered >= ESCALATE_AFTER_UNANSWERED && c.managerTried) {
+    return {
+      ...base, tier: 'act_first', status: `${c.unanswered} follow-ups unanswered`,
+      suggestion: { title: 'Choose a different next step', form: 'action_planned' },
+      why: {
+        recoverability: recoverability(c, money, amount),
+        urgency: `${plural(daysOverdue, 'day')} overdue and ${c.unanswered} follow-ups without an answer. The account manager has already stepped in.`,
+        relationship: 'Read what the account manager reported in the history before anyone contacts the customer again.',
+      },
+    }
+  }
+
   if (c.unanswered >= ESCALATE_AFTER_UNANSWERED) {
     return {
       ...base, tier: 'act_first', status: `${c.unanswered} follow-ups unanswered`,
@@ -172,7 +205,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
         recoverability: recoverability(c, money, amount),
         urgency: `${plural(daysOverdue, 'day')} overdue and ${c.unanswered} follow-ups without an answer.`,
         relationship: c.invoice.accountManagerAvailable
-          ? 'An account manager is available and may have a better contact than a third reminder would reach.'
+          ? 'An account manager is available and may have a better contact than another reminder would reach.'
           : 'The account manager may have a better contact. We do not know if one is available, so confirm first.',
       },
     }
@@ -214,6 +247,10 @@ export function assess(c: CaseState, today: ISODate): Assessment {
 const isAtRisk = (c: CaseState, money: MoneyState, daysOverdue: number) =>
   money === 'collectible' && (c.promisedFor !== null || c.unanswered >= ESCALATE_AFTER_UNANSWERED || daysOverdue >= AGED_DAYS)
 
+/** Group for an invoice that needs something today. */
+const openTier = (c: CaseState, money: MoneyState, daysOverdue: number): Tier =>
+  money === 'disputed' ? 'unblock' : isAtRisk(c, money, daysOverdue) ? 'act_first' : 'routine'
+
 function recoverability(c: CaseState, money: MoneyState, amount: string): string {
   if (money === 'disputed') {
     return c.dispute!.checked
@@ -238,4 +275,4 @@ export function comparePriority(a: QueueItem, b: QueueItem): number {
   )
 }
 
-export const isActive = (item: QueueItem) => item.tier !== 'waiting' && item.tier !== 'done'
+export const isActive = (item: Pick<Assessment, 'tier'>) => item.tier !== 'waiting' && item.tier !== 'done'

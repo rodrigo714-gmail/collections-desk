@@ -10,7 +10,10 @@ import { History } from './History'
 interface Props {
   item: QueueItem
   today: ISODate
-  onRecord: (draft: Draft) => void
+  /** Changes when an open form no longer applies, such as after moving to another day. */
+  formSession: number
+  /** False if it could not be saved, so the form stays open. */
+  onRecord: (draft: Draft) => boolean
   onDirty: (dirty: boolean) => void
   onBack: () => void
 }
@@ -18,9 +21,9 @@ interface Props {
 const FOLLOW_UP: FormType[] = ['followup_logged', 'action_planned', 'promise_recorded']
 const RESOLVE: FormType[] = ['payment_received', 'closed_without_payment']
 
-export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
+export function Detail({ item, today, formSession, onRecord, onDirty, onBack }: Props) {
   const { c, suggestion, why } = item
-  const { invoice, next } = c
+  const { invoice, plan, checkBack } = c
   const [form, setForm] = useState<{ type: FormType; prefill?: NextAction } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const undoable = lastUndoable(c)
@@ -28,12 +31,19 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
   // Move keyboard and screen reader users to the invoice they opened.
   useEffect(() => { heading.current?.focus({ preventScroll: window.innerWidth > 860 }) }, [])
 
-  const close = () => { setForm(null); onDirty(false); heading.current?.focus({ preventScroll: true }) }
+  useEffect(() => setForm(null), [formSession])
+
+  // Scrolls only if the title is out of view, so the focus is never lost off screen.
+  const focusHeading = () => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }
+  const close = () => { setForm(null); onDirty(false); requestAnimationFrame(focusHeading) }
   const open = (type: FormType, prefill?: NextAction) => { onDirty(false); setForm({ type, prefill }) }
 
   const labels: Record<FormType, string> = {
     followup_logged: 'Log a follow-up',
-    action_planned: next ? 'Change next action or owner' : 'Set next action or owner',
+    action_planned: plan || checkBack ? 'Change next action or owner' : 'Set next action or owner',
     action_completed: 'Mark planned action done',
     promise_recorded: c.promisedFor ? 'Record a new promise' : 'Record a payment promise',
     dispute_recorded: c.dispute ? 'Update the dispute' : 'Mark a dispute',
@@ -59,11 +69,19 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         </p>
       </header>
 
-      {next && (
+      {plan && (
         <section className="next-action" aria-label="Next action">
-          <h3>{next.kind === 'planned' ? 'Next action, not done yet' : 'Follow-up sent, waiting for a reply'}</h3>
-          <p>{next.action}</p>
-          <p className="muted">{OWNER_LABEL[next.owner]}, by {formatDate(next.dueDate)}</p>
+          <h3>Next action, not done yet</h3>
+          <p>{plan.action}</p>
+          <p className="muted">{OWNER_LABEL[plan.owner]}, by {formatDate(plan.dueDate)}</p>
+        </section>
+      )}
+
+      {checkBack && (
+        <section className="next-action" aria-label="Check back">
+          <h3>{checkBack.replied ? 'Customer replied, no payment date yet' : 'Follow-up sent, waiting for a reply'}</h3>
+          <p>{checkBack.replied ? 'Check for a payment or a date' : 'Check for a reply or payment'}</p>
+          <p className="muted">{OWNER_LABEL.operator}, by {formatDate(checkBack.on)}</p>
         </section>
       )}
 
@@ -93,7 +111,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
           today={today}
           onDirty={() => onDirty(true)}
           onCancel={close}
-          onSubmit={(draft) => { onRecord(draft); close() }}
+          onSubmit={(draft) => { if (onRecord(draft)) close() }}
         />
       ) : !c.settled && (
         <section className="choices" aria-label="All actions">
@@ -117,7 +135,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         <h3>History</h3>
         <History c={c} />
         {undoable && form === null && (
-          <button type="button" onClick={() => { onRecord({ type: 'voided', targetId: undoable.id }); heading.current?.focus({ preventScroll: true }) }}>Undo last entry</button>
+          <button type="button" onClick={() => { onRecord({ type: 'voided', targetId: undoable.id }); requestAnimationFrame(focusHeading) }}>Undo last entry</button>
         )}
       </section>
     </article>

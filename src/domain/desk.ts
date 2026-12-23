@@ -1,4 +1,4 @@
-import { buildCase } from './caseState'
+import { buildCase, type CaseState } from './caseState'
 import { assess, comparePriority, isActive, type MoneyState, type QueueItem } from './rules'
 import type { CaseEvent, Invoice, ISODate } from './types'
 
@@ -10,9 +10,15 @@ export interface Desk {
   /** Collectible + disputed + promised. Paid and closed invoices are out. */
   openCents: number
   followupsCompleted: number
-  /** Invoices acted on today that no longer need anything today. */
+  /** Invoices that needed something today, were acted on, and need nothing else today. */
   handledToday: number
   suggestedIds: Set<string>
+}
+
+/** True if the invoice was in need of action when one of today's entries was made. Acting on one that was only waiting uses no daily slot. */
+function neededActionToday(c: CaseState, today: ISODate): boolean {
+  const entries = c.history.filter((e) => e.type !== 'voided' && !c.voidedIds.has(e.id))
+  return entries.some((e, i) => e.source === 'operator' && e.at === today && isActive(assess(buildCase(c.invoice, entries.slice(0, i)), today)))
 }
 
 export function buildDesk(invoices: Invoice[], events: CaseEvent[], today: ISODate): Desk {
@@ -28,7 +34,7 @@ export function buildDesk(invoices: Invoice[], events: CaseEvent[], today: ISODa
     totals[item.money] += item.c.invoice.amountCents
     const mine = item.c.history.filter((e) => e.source === 'operator' && e.type !== 'voided' && !item.c.voidedIds.has(e.id))
     followupsCompleted += mine.filter((e) => e.type === 'followup_logged' || e.type === 'action_completed').length
-    if (!isActive(item) && mine.some((e) => e.at === today)) handledToday++
+    if (!isActive(item) && neededActionToday(item.c, today)) handledToday++
   }
 
   const slots = Math.max(0, DAILY_PICKS - handledToday)

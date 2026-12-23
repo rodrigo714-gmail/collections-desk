@@ -16,7 +16,7 @@ Use **Reset sample data** first if you have already clicked around.
 4. **Reload the page.** The action, owner and date are still there.
 5. **Watch a promise break.** Open Crest and use **Go to next day**. On day 2 it reads "Promised for today". On day 3 it reads "Promise broken 1 day ago" and moves to Act first.
 6. **Try an invalid payment.** Open East, choose **Mark payment received** and save it empty. Then add a reference, tick the confirmation and save. Cash becomes $9,000 and follow-ups completed does not change. **Undo last entry** reverses it.
-7. **See the empty states.** Search for "zzz". Then use **Show all resolved**.
+7. **See the empty states.** Search for "zzz". Then use **Show all resolved** and accept the warning that it replaces your entries. The search is cleared and the queue says every invoice is resolved.
 
 ## Who it is for
 
@@ -29,7 +29,7 @@ Use **Reset sample data** first if you have already clicked around.
 
 ## How the queue is ordered
 
-There is no score. An invoice goes into the first group that fits, then larger amounts come first, then older ones.
+There is no score. An invoice whose next step has a future date goes to Waiting, even if it is old or was unanswered before. Any other invoice goes into the first group that fits. Within a group, larger amounts come first, then older ones.
 
 | Group | Rule | At the start |
 | --- | --- | --- |
@@ -44,11 +44,11 @@ Each suggestion answers three questions: can we collect it, why now, and what it
 
 ## Rules a reviewer may want to check
 
-- **Promises.** A promise covers the whole promised day and is broken from the next day. It then moves up even if a later next action was already set. A new promise replaces the old one. A promise cannot be recorded while a dispute is open.
-- **Disputes.** The whole amount is held out of collectible cash, because the sample does not say how much is contested. An unchecked claim (Grove) goes to the operator to verify. A known disagreement (Aster) goes to the account manager. Treating Aster as known and Grove as unchecked is my reading of the brief.
-- **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue. Once the account manager reports back, the app asks for the next step and does not suggest escalating again.
+- **Promises.** A promise covers the whole promised day and is broken from the next day. It then moves up even if a later next action was set while the promise was still live. A next step set after the promise broke is respected, and the invoice waits for it. A new promise replaces the old one. A promise cannot be recorded while a dispute is open.
+- **Disputes.** The whole amount is held out of collectible cash, because the sample does not say how much is contested. An unchecked claim (Grove) goes to the operator to verify. A known disagreement (Aster) goes to the account manager. Logging a follow-up on a disputed invoice shows a warning not to send a payment reminder, but does not block it. Treating Aster as known and Grove as unchecked is my reading of the brief.
+- **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue. A follow-up does not finish or remove a planned action: the earlier of the two dates brings the invoice back. Finishing an action asks if anyone reached the customer, so the app never assumes it. Once the account manager reports back, the app asks for the next step. It suggests escalating again only if the customer answers and then goes quiet twice more.
 - **Money.** Only **Mark payment received** adds to cash. Closing without payment (credit note, reissue, write-off) leaves the queue but is counted separately. Collectible + disputed + promised always equals open overdue.
-- **Handled today** counts invoices you acted on today that need nothing else today. After three, the app stops suggesting more.
+- **Handled today** counts invoices that needed something today, that you acted on, and that need nothing else today. Acting on an invoice that was only waiting does not use a slot. After three, the app stops suggesting more.
 - **Partial payments are out of scope.** The payment form accepts only the full amount and says so. Changing an amount after a dispute is also out: close the invoice as reissued.
 - **Missing facts stay missing.** Sample events have no dates because the brief gives none. Each invoice lists what we do not know. Account manager availability is stated only for East.
 
@@ -64,14 +64,21 @@ The prototype has produced no real recovery and I did no customer research. The 
 
 ## Run it locally
 
-Needs Node 20.19 or later.
+Needs Node 22.12 or later in the 22 line, 24, or 26 and later.
 
 ```bash
 npm install
 npm run dev                                   # development server
 npm test                                      # rules, validation and storage
 npx playwright install chromium && npm run e2e  # browser checks on the built app
-E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  # same checks, deployed site
+E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  # same checks, deployed site (bash)
+npm run check                                 # everything that runs before a deploy
+```
+
+The deployed site check in PowerShell:
+
+```powershell
+$env:E2E_BASE_URL="https://rodrigo714-gmail.github.io/collections-desk/"; npm run e2e
 ```
 
 ## Engineering choices
@@ -79,17 +86,19 @@ E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  #
 - **React, TypeScript and Vite as a static site.** One user and no integrations, so there is no server to run or fail.
 - **An append-only event list.** Case status is always replayed from history (`src/domain/caseState.ts`), never stored. A reminder cannot become a settlement by accident, because only one event type adds cash. Undo adds an entry and keeps the original visible.
 - **Rules are pure functions** in `src/domain`, separate from the screens, so the boundaries can be tested directly.
-- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so.
+- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so. Two open tabs join their entries instead of overwriting each other.
 - **A fixed sample day** (14 December 2026) that you can move forward, so every reviewer sees the same queue.
 
 ## What was tested
 
 Automated, and run before each deploy:
 
-- 43 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, and damaged storage.
-- 8 browser tests: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, and a 360-pixel-wide screen.
+- 66 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, contact made through a planned action, and the money and undo rules over random histories.
+- 23 browser tests in Chromium: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, browser Back, and two open tabs.
 
-Not tested: Safari and Firefox, a real screen reader, use by a real finance operator, more than six invoices, and two tabs saving at the same moment.
+Checked by hand and not on each deploy: the same browser tests in Playwright's Firefox and WebKit builds.
+
+Not tested: Safari itself, a real phone, a real screen reader, use by a real finance operator, and more than six invoices.
 
 ## Known limitations and next steps
 
@@ -97,10 +106,10 @@ Not tested: Safari and Firefox, a real screen reader, use by a real finance oper
 - No partial payments, amount changes, public holidays or time zones.
 - A promise can be recorded for a date up to 90 days away with no approval step.
 
-Next I would watch an operator use it on a real morning, test the 2-follow-up and 30-day limits against past invoices, and then add partial payments and a shared database.
+Next I would watch an operator use it on a real morning, test the 2-follow-up and 30-day limits against past invoices, and then add partial payments and a shared database. [ROADMAP.md](ROADMAP.md) has the order and what must be true before each step. [CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 Left out on purpose: bank connections, sending reminders, ledger sync, legal collections, an account manager screen, login, and any AI or predictive feature. Simple, explainable rules cover this decision, and a prediction would need payment history that we do not have.
 
 ## AI contribution
 
-Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks.
+Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks. [AGENTS.md](AGENTS.md) holds the working rules for any coding agent.

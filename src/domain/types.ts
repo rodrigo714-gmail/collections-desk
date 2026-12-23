@@ -14,6 +14,8 @@ export interface Invoice {
 export type Owner = 'operator' | 'account_manager'
 export type DisputeReason = 'quantities' | 'invoice_details' | 'price' | 'other'
 export type Channel = 'email' | 'phone' | 'other'
+/** How a finished action touched the customer, so the desk never claims contact that did not happen. */
+export type ContactResult = 'none' | 'no_answer' | 'replied'
 export type CloseReason = 'credit_note' | 'reissued' | 'written_off'
 
 export interface NextAction {
@@ -38,7 +40,8 @@ export type CaseEvent = Base &
   (
     | { type: 'followup_logged'; channel: Channel | null; replied: boolean; note: string; checkBackOn: ISODate | null }
     | { type: 'action_planned'; next: NextAction }
-    | { type: 'action_completed'; note: string }
+    /** `contact` is missing in entries saved before the form asked for it. */
+    | { type: 'action_completed'; note: string; contact?: ContactResult }
     | { type: 'promise_recorded'; promisedFor: ISODate; note: string }
     | { type: 'dispute_recorded'; reason: DisputeReason; checked: boolean; note: string }
     | { type: 'dispute_resolved'; note: string }
