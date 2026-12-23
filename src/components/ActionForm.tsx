@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { CaseState } from '../domain/caseState'
 import { addDays, addWorkdays, formatMoney } from '../domain/dates'
 import { OWNER_LABEL, type FormType } from '../domain/rules'
-import type { Channel, CloseReason, DisputeReason, Draft, ISODate, NextAction, Owner } from '../domain/types'
+import type { Channel, CloseReason, ContactResult, DisputeReason, Draft, ISODate, NextAction, Owner } from '../domain/types'
 import { MAX_DAYS_AWAY, validate, type Errors } from '../domain/validation'
 import { REASON_LABEL } from './History'
 
@@ -37,6 +37,7 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
   const [replied, setReplied] = useState(false)
   const [owner, setOwner] = useState<Owner>(prefill?.owner ?? 'operator')
   const amount = formatMoney(c.invoice.amountCents)
+  const dropsPlan = type === 'promise_recorded' || type === 'dispute_resolved' || (type === 'dispute_recorded' && !c.dispute)
 
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('input:not([type=radio]), select, textarea, input')?.focus({ preventScroll: true })
@@ -74,6 +75,9 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
     <form ref={form} className="action-form" noValidate onSubmit={submit} onChange={onDirty} aria-labelledby="form-title">
       <h3 id="form-title">{title}</h3>
       <p className="muted">{HELP[type]}</p>
+      {type === 'followup_logged' && c.dispute && <p className="warning">This invoice is disputed, so do not send a payment reminder. Log only contact about the claim.</p>}
+      {type === 'followup_logged' && c.plan && <p className="warning">This does not finish the planned action: “{c.plan.action}”. It stays open until you mark it done.</p>}
+      {dropsPlan && c.plan && <p className="warning">Saving this also drops the planned action: “{c.plan.action}”.</p>}
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
       {Object.keys(errors).length > 0 && !errors.form && <p className="error" role="alert">Nothing was saved. Fix the marked fields.</p>}
 
@@ -107,7 +111,10 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
         {futureDate('dueDate', 'Do it by', today, prefill?.dueDate ?? today)}
       </>}
 
-      {type === 'action_completed' && noteField('What was the result?')}
+      {type === 'action_completed' && <>
+        {field('contact', 'Did anyone reach the customer?', (p) => <select {...p} defaultValue="">{CHOOSE}<option value="none">No contact, internal work only</option><option value="no_answer">Tried, no answer</option><option value="replied">Yes, they replied</option></select>)}
+        {noteField('What was the result?')}
+      </>}
 
       {type === 'promise_recorded' && <>
         {futureDate('promisedFor', 'Customer will pay on', today)}
@@ -164,7 +171,7 @@ function readDraft(type: FormType, get: (name: string) => string): Draft {
     case 'dispute_recorded': return { type, reason: get('reason') as DisputeReason, checked: get('checked') === 'yes', note: get('note') }
     case 'payment_received': return { type, receivedOn: get('receivedOn'), reference: get('reference') }
     case 'closed_without_payment': return { type, reason: get('reason') as CloseReason, note: get('note') }
-    case 'action_completed':
+    case 'action_completed': return { type, contact: (get('contact') || undefined) as ContactResult | undefined, note: get('note') }
     case 'dispute_resolved': return { type, note: get('note') }
   }
 }

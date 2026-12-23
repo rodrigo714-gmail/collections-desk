@@ -3,6 +3,8 @@ import { formatDate } from '../domain/dates'
 import { CLOSE_LABEL, OWNER_LABEL } from '../domain/rules'
 import type { CaseEvent } from '../domain/types'
 
+const CONTACT_LABEL = { none: '', no_answer: ', no answer', replied: ', customer replied' } as const
+
 export const REASON_LABEL = {
   quantities: 'delivered quantities', invoice_details: 'invoice details', price: 'price or terms', other: 'other',
 } as const
@@ -11,7 +13,7 @@ function describe(e: CaseEvent): { title: string; note?: string } {
   switch (e.type) {
     case 'followup_logged': return { title: `Follow-up${e.channel ? ` by ${e.channel}` : ''}, ${e.replied ? 'customer replied' : 'no answer'}`, note: e.note }
     case 'action_planned': return { title: `Next action set for ${OWNER_LABEL[e.next.owner]}, by ${formatDate(e.next.dueDate)}`, note: e.next.action }
-    case 'action_completed': return { title: 'Planned action done', note: e.note }
+    case 'action_completed': return { title: `Planned action done${CONTACT_LABEL[e.contact ?? 'none']}`, note: e.note }
     case 'promise_recorded': return { title: `Promise to pay on ${formatDate(e.promisedFor)}`, note: e.note }
     case 'dispute_recorded': return { title: `Dispute about ${REASON_LABEL[e.reason]}, ${e.checked ? 'open disagreement' : 'claim not checked'}`, note: e.note }
     case 'dispute_resolved': return { title: 'Dispute settled, full amount stands', note: e.note }

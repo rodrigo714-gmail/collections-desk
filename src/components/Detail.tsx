@@ -20,7 +20,7 @@ const RESOLVE: FormType[] = ['payment_received', 'closed_without_payment']
 
 export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
   const { c, suggestion, why } = item
-  const { invoice, next } = c
+  const { invoice, plan, checkBack } = c
   const [form, setForm] = useState<{ type: FormType; prefill?: NextAction } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const undoable = lastUndoable(c)
@@ -33,7 +33,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
 
   const labels: Record<FormType, string> = {
     followup_logged: 'Log a follow-up',
-    action_planned: next ? 'Change next action or owner' : 'Set next action or owner',
+    action_planned: plan || checkBack ? 'Change next action or owner' : 'Set next action or owner',
     action_completed: 'Mark planned action done',
     promise_recorded: c.promisedFor ? 'Record a new promise' : 'Record a payment promise',
     dispute_recorded: c.dispute ? 'Update the dispute' : 'Mark a dispute',
@@ -59,11 +59,19 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         </p>
       </header>
 
-      {next && (
+      {plan && (
         <section className="next-action" aria-label="Next action">
-          <h3>{next.kind === 'planned' ? 'Next action, not done yet' : 'Follow-up sent, waiting for a reply'}</h3>
-          <p>{next.action}</p>
-          <p className="muted">{OWNER_LABEL[next.owner]}, by {formatDate(next.dueDate)}</p>
+          <h3>Next action, not done yet</h3>
+          <p>{plan.action}</p>
+          <p className="muted">{OWNER_LABEL[plan.owner]}, by {formatDate(plan.dueDate)}</p>
+        </section>
+      )}
+
+      {checkBack && (
+        <section className="next-action" aria-label="Check back">
+          <h3>{checkBack.replied ? 'Customer replied, no payment date yet' : 'Follow-up sent, waiting for a reply'}</h3>
+          <p>{checkBack.replied ? 'Check for a payment or a date' : 'Check for a reply or payment'}</p>
+          <p className="muted">{OWNER_LABEL.operator}, by {formatDate(checkBack.on)}</p>
         </section>
       )}
 

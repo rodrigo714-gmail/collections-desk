@@ -100,6 +100,7 @@ i.collectible { background: var(--collectible); } i.disputed { background: var(-
 .radios label, .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 1rem; }
 .radios input, .check input { margin: 4px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--green); }
 .error { color: var(--red); font-size: .9rem; font-weight: 600; }
+.warning { background: #fdf6e6; border-left: 3px solid var(--amber); padding: 6px 10px; font-size: .9rem; overflow-wrap: anywhere; }
 .form-buttons { display: flex; gap: 8px; }
 .history { display: grid; gap: 10px; margin: 6px 0 12px; }
 .history li { display: grid; border-left: 2px solid var(--line); padding-left: 12px; font-size: .95rem; }

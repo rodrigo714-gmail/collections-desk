@@ -24,7 +24,7 @@ export function blockedReason(c: CaseState, type: EventType): string | null {
   if (c.settled) return 'This invoice is resolved. Undo the last entry to reopen it.'
   if (type === 'promise_recorded' && c.dispute) return 'Resolve the dispute first. A promise would hide an open claim.'
   if (type === 'dispute_resolved' && !c.dispute) return 'There is no open dispute.'
-  if (type === 'action_completed' && c.next?.kind !== 'planned') return 'There is no planned action to finish.'
+  if (type === 'action_completed' && !c.plan) return 'There is no planned action to finish.'
   return null
 }
 
@@ -46,6 +46,7 @@ export function validate(draft: Draft, c: CaseState, today: ISODate): Errors {
       check('dueDate', futureDate(draft.next.dueDate, today, today))
       break
     case 'action_completed':
+      check('contact', draft.contact ? null : 'Choose whether anyone reached the customer.')
       check('note', note(draft.note, 'Write the result of the action.'))
       break
     case 'promise_recorded':
