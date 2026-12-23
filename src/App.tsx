@@ -3,11 +3,13 @@ import { DemoBar } from './components/DemoBar'
 import { Detail } from './components/Detail'
 import { Queue } from './components/Queue'
 import { Totals } from './components/Totals'
+import { buildCase, lastUndoable } from './domain/caseState'
 import { buildDesk } from './domain/desk'
 import { addDays, formatDate, formatMoney } from './domain/dates'
 import { allResolvedExample, INVOICES, SEED_EVENTS } from './domain/seed'
 import type { CaseEvent, Draft } from './domain/types'
-import { freshState, load, parseSaved, save, STORAGE_KEY, type Saved } from './storage'
+import { validate } from './domain/validation'
+import { freshState, load, parseSaved, readSaved, save, STORAGE_KEY, type Saved } from './storage'
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 const idFromHash = () => INVOICES.find((i) => i.id === location.hash.slice(1))?.id ?? null
@@ -21,7 +23,7 @@ export function App() {
   const [state, setState] = useState(initial.state)
   const [saveFailed, setSaveFailed] = useState(initial.problem === 'unavailable')
   const [selectedId, setSelectedId] = useState(idFromHash)
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<{ text: string; saved: boolean } | null>(null)
   // Loading a whole new data set clears the queue filters; that and a new day close any open form.
   const [dataSet, setDataSet] = useState(0)
   const [formSession, setFormSession] = useState(0)
@@ -75,11 +77,14 @@ export function App() {
 
   useEffect(() => { if (message) status.current?.scrollIntoView({ block: 'nearest' }) }, [message])
 
+  /** Build on what is stored, not on what this tab last drew: two tabs can save at almost the same moment. */
+  const latest = (): Saved => (saveFailed ? state : readSaved() ?? state)
+
   function commit(next: Saved, confirmation: string) {
     const ok = save(next)
     setState(next)
     setSaveFailed(!ok)
-    setMessage(ok ? `Saved. ${confirmation}` : null)
+    setMessage(ok ? { text: `Saved. ${confirmation}`, saved: true } : null)
     dirty.current = false
   }
 
@@ -106,17 +111,30 @@ export function App() {
     setFormSession((n) => n + 1)
   }
 
-  function record(invoiceId: string, draft: Draft) {
-    const event = { ...draft, id: newId(), invoiceId, at: state.today, source: 'operator' } as CaseEvent
-    const next = { ...state, events: [...state.events, event] }
+  /** False if another tab changed the invoice so that this entry no longer applies. */
+  function record(invoiceId: string, draft: Draft): boolean {
+    const base = latest()
+    const current = buildCase(INVOICES.find((i) => i.id === invoiceId)!, base.events)
+    const stale = draft.type === 'voided'
+      ? lastUndoable(current)?.id !== draft.targetId
+      : Object.keys(validate(draft, current, base.today)).length > 0
+    if (stale) {
+      setState(base)
+      setMessage({ text: `Not saved. ${current.invoice.customer} was changed in another tab. Check it and try again.`, saved: false })
+      return false
+    }
+    const event = { ...draft, id: newId(), invoiceId, at: base.today, source: 'operator' } as CaseEvent
+    const next = { ...base, events: [...base.events, event] }
     const item = buildDesk(INVOICES, next.events, next.today).items.find((i) => i.c.invoice.id === invoiceId)!
     commit(next, describe(event, item.c.invoice.customer, item.c.invoice.amountCents, item.status))
+    return true
   }
 
   function moveDay(days: number) {
     if (!leaveDraft()) return
-    const today = addDays(state.today, days)
-    commit({ ...state, today }, `Simulated day is now ${formatDate(today)}.`)
+    const base = latest()
+    const today = addDays(base.today, days)
+    commit({ ...base, today }, `Simulated day is now ${formatDate(today)}.`)
     setFormSession((n) => n + 1)
   }
 
@@ -147,7 +165,7 @@ export function App() {
       <main className={selected ? 'desk has-selection' : 'desk'}>
         <Queue key={dataSet} desk={desk} selectedId={selectedId} onSelect={select} />
         <div className="detail-column">
-          <div className="saved" role="status" ref={status}>{message}</div>
+          <div className={message?.saved === false ? 'saved refused' : 'saved'} role="status" ref={status}>{message?.text}</div>
           {selected
             ? <Detail
                 key={selected.c.invoice.id}

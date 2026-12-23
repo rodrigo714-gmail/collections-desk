@@ -4,13 +4,17 @@ import { buildDesk } from '../../src/domain/desk'
 import { INVOICES, SAMPLE_DAY, SEED_EVENTS } from '../../src/domain/seed'
 import type { CaseEvent } from '../../src/domain/types'
 import { validate } from '../../src/domain/validation'
+import { parseSaved } from '../../src/storage'
 
 // Regressions found in an outside review of the first version.
 type Step = { type: CaseEvent['type'] } & Record<string, unknown>
 const day = (d: number) => addDays(SAMPLE_DAY, d)
-const find = (id: string, steps: Step[], today = SAMPLE_DAY) => {
+const deskWith = (id: string, steps: Step[], today = SAMPLE_DAY) => {
   const events = steps.map((s, i) => ({ ...s, id: `r${i}`, invoiceId: id, at: SAMPLE_DAY, source: 'operator' }) as unknown as CaseEvent)
-  return buildDesk(INVOICES, [...SEED_EVENTS, ...events], today).items.find((i) => i.c.invoice.id === id)!
+  return buildDesk(INVOICES, [...SEED_EVENTS, ...events], today)
+}
+const find = (id: string, steps: Step[], today = SAMPLE_DAY) => {
+  return deskWith(id, steps, today).items.find((i) => i.c.invoice.id === id)!
 }
 const plan = (owner: string, due: number, action = 'Compare the delivery record'): Step => ({ type: 'action_planned', next: { owner, action, dueDate: day(due) } })
 const done = (contact: string): Step => ({ type: 'action_completed', contact, note: 'Result noted' })
@@ -75,4 +79,49 @@ it('a live promise that ends before the next action is what the invoice waits fo
 it('a customer who replied is not described as silent', () => {
   expect(find('BROOK', [followup(3, true)]).status).toBe('Replied, check back on Thu 17 Dec 2026')
   expect(find('BROOK', [followup(3)]).status).toBe('Waiting for reply until Thu 17 Dec 2026')
+})
+
+describe('daily slots', () => {
+  it('are not used by an invoice that was only waiting', () => {
+    const desk = deskWith('CREST', [plan('operator', 3)])
+    expect(desk.handledToday).toBe(0)
+    expect([...desk.suggestedIds]).toEqual(['EAST', 'DUNE', 'ASTER'])
+  })
+
+  it('are used when a waiting invoice starts to need action during the day', () => {
+    const dispute: Step = { type: 'dispute_recorded', reason: 'price', checked: true, note: 'Wrong price' }
+    expect(deskWith('CREST', [dispute]).handledToday).toBe(0)
+    expect(deskWith('CREST', [dispute, plan('account_manager', 2)]).handledToday).toBe(1)
+  })
+})
+
+describe('saved data', () => {
+  const saved = (extra: object) => JSON.stringify({ today: SAMPLE_DAY, events: [...SEED_EVENTS, { id: 'z', invoiceId: 'BROOK', at: SAMPLE_DAY, source: 'operator', ...extra }] })
+
+  it.each([
+    ['a note that is not text', { type: 'dispute_resolved', note: {} }],
+    ['a junk check-back date', { type: 'followup_logged', channel: 'email', replied: false, note: '', checkBackOn: 'zzz' }],
+    ['a plan with no owner', { type: 'action_planned', next: { action: 'Call', dueDate: SAMPLE_DAY } }],
+    ['an unknown closing reason', { type: 'closed_without_payment', reason: 'zzz', note: 'Approved' }],
+    ['an unknown source', { type: 'dispute_resolved', note: 'Settled', source: 'robot' }],
+  ])('is refused with %s', (_, event) => expect(parseSaved(saved(event))).toBeNull())
+
+  it('is refused when the sample facts are missing', () => expect(parseSaved(JSON.stringify({ today: SAMPLE_DAY, events: [] }))).toBeNull())
+
+  it('from the first version, with no contact result, still loads', () => {
+    expect(parseSaved(saved({ type: 'action_completed', note: 'Result noted' }))?.events).toHaveLength(SEED_EVENTS.length + 1)
+  })
+})
+
+describe('wording', () => {
+  it('says the minimum length only when something was typed', () => {
+    const message = (action: string) => validate({ type: 'action_planned', next: { owner: 'operator', action, dueDate: SAMPLE_DAY } }, find('EAST', []).c, SAMPLE_DAY).action
+    expect(message('Call')).toBe('Describe a concrete next action. Use at least 5 characters.')
+    expect(message('')).toBe('Describe a concrete next action.')
+  })
+
+  it('does not call an old invoice "only" some days overdue', () => {
+    expect(find('GROVE', []).why?.urgency).toMatch(/^Only 5 days/)
+    expect(find('GROVE', [], day(45)).why?.urgency).toMatch(/^50 days/)
+  })
 })

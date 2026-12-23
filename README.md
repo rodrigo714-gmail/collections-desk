@@ -48,7 +48,7 @@ Each suggestion answers three questions: can we collect it, why now, and what it
 - **Disputes.** The whole amount is held out of collectible cash, because the sample does not say how much is contested. An unchecked claim (Grove) goes to the operator to verify. A known disagreement (Aster) goes to the account manager. Logging a follow-up on a disputed invoice shows a warning not to send a payment reminder, but does not block it. Treating Aster as known and Grove as unchecked is my reading of the brief.
 - **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue. A follow-up does not finish or remove a planned action: the earlier of the two dates brings the invoice back. Finishing an action asks if anyone reached the customer, so the app never assumes it. Once the account manager reports back, the app asks for the next step. It suggests escalating again only if the customer answers and then goes quiet twice more.
 - **Money.** Only **Mark payment received** adds to cash. Closing without payment (credit note, reissue, write-off) leaves the queue but is counted separately. Collectible + disputed + promised always equals open overdue.
-- **Handled today** counts invoices you acted on today that need nothing else today. After three, the app stops suggesting more.
+- **Handled today** counts invoices that needed something today, that you acted on, and that need nothing else today. Acting on an invoice that was only waiting does not use a slot. After three, the app stops suggesting more.
 - **Partial payments are out of scope.** The payment form accepts only the full amount and says so. Changing an amount after a dispute is also out: close the invoice as reissued.
 - **Missing facts stay missing.** Sample events have no dates because the brief gives none. Each invoice lists what we do not know. Account manager availability is stated only for East.
 
@@ -72,9 +72,10 @@ npm run dev                                   # development server
 npm test                                      # rules, validation and storage
 npx playwright install chromium && npm run e2e  # browser checks on the built app
 E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  # same checks, deployed site (bash)
+npm run check                                 # everything that runs before a deploy
 ```
 
-The last command in PowerShell:
+The deployed site check in PowerShell:
 
 ```powershell
 $env:E2E_BASE_URL="https://rodrigo714-gmail.github.io/collections-desk/"; npm run e2e
@@ -85,19 +86,19 @@ $env:E2E_BASE_URL="https://rodrigo714-gmail.github.io/collections-desk/"; npm ru
 - **React, TypeScript and Vite as a static site.** One user and no integrations, so there is no server to run or fail.
 - **An append-only event list.** Case status is always replayed from history (`src/domain/caseState.ts`), never stored. A reminder cannot become a settlement by accident, because only one event type adds cash. Undo adds an entry and keeps the original visible.
 - **Rules are pure functions** in `src/domain`, separate from the screens, so the boundaries can be tested directly.
-- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so.
+- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so. Each save builds on what is stored at that moment, so a second open tab is not overwritten.
 - **A fixed sample day** (14 December 2026) that you can move forward, so every reviewer sees the same queue.
 
 ## What was tested
 
 Automated, and run before each deploy:
 
-- 52 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, and contact made through a planned action.
-- 20 browser tests in Chromium: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, and browser Back.
+- 64 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, contact made through a planned action, and the money and undo rules over random histories.
+- 21 browser tests in Chromium: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, browser Back, and two open tabs.
 
 Checked by hand and not on each deploy: the same browser tests in Playwright's Firefox and WebKit builds.
 
-Not tested: Safari itself, a real phone, a real screen reader, use by a real finance operator, more than six invoices, and two tabs saving at the same moment.
+Not tested: Safari itself, a real phone, a real screen reader, use by a real finance operator, and more than six invoices.
 
 ## Known limitations and next steps
 
@@ -105,10 +106,10 @@ Not tested: Safari itself, a real phone, a real screen reader, use by a real fin
 - No partial payments, amount changes, public holidays or time zones.
 - A promise can be recorded for a date up to 90 days away with no approval step.
 
-Next I would watch an operator use it on a real morning, test the 2-follow-up and 30-day limits against past invoices, and then add partial payments and a shared database.
+Next I would watch an operator use it on a real morning, test the 2-follow-up and 30-day limits against past invoices, and then add partial payments and a shared database. [ROADMAP.md](ROADMAP.md) has the order and what must be true before each step. [CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 Left out on purpose: bank connections, sending reminders, ledger sync, legal collections, an account manager screen, login, and any AI or predictive feature. Simple, explainable rules cover this decision, and a prediction would need payment history that we do not have.
 
 ## AI contribution
 
-Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks.
+Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks. [AGENTS.md](AGENTS.md) holds the working rules for any coding agent.

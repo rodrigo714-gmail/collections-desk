@@ -69,7 +69,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
       why: {
         recoverability: recoverability(c, money, amount),
         urgency: late > 0 ? `This was due ${formatDate(plan.dueDate)} and has no recorded result.` : 'It is due today. Planning it does not count as doing it.',
-        relationship: mine ? 'We set this step ourselves, so the customer may be expecting it.' : 'The account manager owns the conversation. Check with them before contacting the customer.',
+        relationship: mine ? 'We set this step ourselves. Finish it before starting something else with this customer.' : 'The account manager owns the conversation. Check with them before contacting the customer.',
       },
     }
   }
@@ -163,7 +163,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
           },
           why: {
             recoverability: recoverability(c, money, amount),
-            urgency: `Only ${plural(daysOverdue, 'day')} overdue, but if the invoice is wrong the customer cannot pay it.`,
+            urgency: `${daysOverdue < AGED_DAYS ? 'Only ' : ''}${plural(daysOverdue, 'day')} overdue, but if the invoice is wrong the customer cannot pay it.`,
             relationship: 'The mistake may be ours. Check before asking for money or bringing in the account manager.',
           },
         }
@@ -205,7 +205,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
         recoverability: recoverability(c, money, amount),
         urgency: `${plural(daysOverdue, 'day')} overdue and ${c.unanswered} follow-ups without an answer.`,
         relationship: c.invoice.accountManagerAvailable
-          ? 'An account manager is available and may have a better contact than a third reminder would reach.'
+          ? 'An account manager is available and may have a better contact than another reminder would reach.'
           : 'The account manager may have a better contact. We do not know if one is available, so confirm first.',
       },
     }
@@ -275,4 +275,4 @@ export function comparePriority(a: QueueItem, b: QueueItem): number {
   )
 }
 
-export const isActive = (item: QueueItem) => item.tier !== 'waiting' && item.tier !== 'done'
+export const isActive = (item: Pick<Assessment, 'tier'>) => item.tier !== 'waiting' && item.tier !== 'done'

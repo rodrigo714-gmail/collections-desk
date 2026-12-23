@@ -12,7 +12,8 @@ interface Props {
   today: ISODate
   /** Changes when an open form no longer applies, such as after moving to another day. */
   formSession: number
-  onRecord: (draft: Draft) => void
+  /** False if it could not be saved, so the form stays open. */
+  onRecord: (draft: Draft) => boolean
   onDirty: (dirty: boolean) => void
   onBack: () => void
 }
@@ -110,7 +111,7 @@ export function Detail({ item, today, formSession, onRecord, onDirty, onBack }: 
           today={today}
           onDirty={() => onDirty(true)}
           onCancel={close}
-          onSubmit={(draft) => { onRecord(draft); close() }}
+          onSubmit={(draft) => { if (onRecord(draft)) close() }}
         />
       ) : !c.settled && (
         <section className="choices" aria-label="All actions">

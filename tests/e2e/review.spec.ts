@@ -170,3 +170,31 @@ test('browser Back keeps a draft when the operator says no', async ({ page }) =>
   await expect(page.getByLabel('What does the customer dispute?')).toHaveValue('Half-written note')
   await expect(page).toHaveURL(/#BROOK$/)
 })
+
+test('two tabs do not overwrite each other, even before one hears about the other', async ({ context, page }) => {
+  // The second tab never receives the browser's notice, as when both save at the same moment.
+  const late = await context.newPage()
+  await late.addInitScript(() => window.addEventListener('storage', (e) => e.stopImmediatePropagation(), true))
+  await late.goto('./#EAST')
+  await button(late, 'Record a payment promise').click()
+  await late.getByLabel('Customer will pay on').fill('2026-12-20')
+
+  await row(page, 'EAST').click()
+  await button(page, 'Mark payment received').click()
+  await page.getByLabel('Bank or remittance reference').fill('WIRE-778')
+  await page.getByLabel('The full $9,000 arrived').check()
+  await save(page)
+
+  await save(late)
+  await expect(late.getByRole('status')).toContainText('Not saved. East was changed in another tab.')
+  await expect(late.getByTestId('total-paid')).toHaveText('$9,000')
+  await button(late, 'Cancel').click()
+
+  await late.goto('./#BROOK')
+  await button(late, 'Record a payment promise').click()
+  await late.getByLabel('Customer will pay on').fill('2026-12-20')
+  await save(late)
+  await late.reload()
+  await expect(late.getByTestId('total-paid')).toHaveText('$9,000')
+  await expect(late.getByTestId('total-promised')).toHaveText('$7,800')
+})
