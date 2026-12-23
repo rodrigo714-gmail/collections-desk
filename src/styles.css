@@ -23,7 +23,7 @@ button:hover { border-color: var(--green); background: var(--wash); }
 button.primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
 button.primary:hover { background: var(--green-dark); }
 :focus-visible { outline: 3px solid #2f7fd0; outline-offset: 2px; }
-h2:focus { outline: none; }
+h2:focus:not(:focus-visible) { outline: none; }
 
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 32px; flex-wrap: wrap; margin-bottom: 18px; }
 .top > div p { color: var(--muted); }
@@ -47,6 +47,9 @@ i.collectible { background: var(--collectible); } i.disputed { background: var(-
 .totals dt { font-size: .875rem; }
 .totals dd strong, .totals dd small { display: block; }
 .totals dd small { line-height: 1.3; }
+
+/* Typed text can hold a long link: break it instead of widening the page. */
+.next, .status, .next-action, .suggestion, .history, .saved, .empty { overflow-wrap: anywhere; }
 
 .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 10px 0 14px; }

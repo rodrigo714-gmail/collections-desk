@@ -10,6 +10,8 @@ import { History } from './History'
 interface Props {
   item: QueueItem
   today: ISODate
+  /** Changes when an open form no longer applies, such as after moving to another day. */
+  formSession: number
   onRecord: (draft: Draft) => void
   onDirty: (dirty: boolean) => void
   onBack: () => void
@@ -18,7 +20,7 @@ interface Props {
 const FOLLOW_UP: FormType[] = ['followup_logged', 'action_planned', 'promise_recorded']
 const RESOLVE: FormType[] = ['payment_received', 'closed_without_payment']
 
-export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
+export function Detail({ item, today, formSession, onRecord, onDirty, onBack }: Props) {
   const { c, suggestion, why } = item
   const { invoice, plan, checkBack } = c
   const [form, setForm] = useState<{ type: FormType; prefill?: NextAction } | null>(null)
@@ -28,7 +30,14 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
   // Move keyboard and screen reader users to the invoice they opened.
   useEffect(() => { heading.current?.focus({ preventScroll: window.innerWidth > 860 }) }, [])
 
-  const close = () => { setForm(null); onDirty(false); heading.current?.focus({ preventScroll: true }) }
+  useEffect(() => setForm(null), [formSession])
+
+  // Scrolls only if the title is out of view, so the focus is never lost off screen.
+  const focusHeading = () => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }
+  const close = () => { setForm(null); onDirty(false); requestAnimationFrame(focusHeading) }
   const open = (type: FormType, prefill?: NextAction) => { onDirty(false); setForm({ type, prefill }) }
 
   const labels: Record<FormType, string> = {
@@ -125,7 +134,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         <h3>History</h3>
         <History c={c} />
         {undoable && form === null && (
-          <button type="button" onClick={() => { onRecord({ type: 'voided', targetId: undoable.id }); heading.current?.focus({ preventScroll: true }) }}>Undo last entry</button>
+          <button type="button" onClick={() => { onRecord({ type: 'voided', targetId: undoable.id }); requestAnimationFrame(focusHeading) }}>Undo last entry</button>
         )}
       </section>
     </article>

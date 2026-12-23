@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const row = (page: Page, id: string) => page.getByTestId(`row-${id}`)
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -91,16 +91,24 @@ test('no matches and everything resolved both have a way forward', async ({ page
 })
 
 test('works with the keyboard only', async ({ page }) => {
-  await row(page, 'EAST').focus()
+  const tabTo = async (target: Locator) => {
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab')
+      if (await target.evaluate((e) => e === document.activeElement)) return
+    }
+    throw new Error('Not reachable with Tab')
+  }
+  await tabTo(row(page, 'EAST'))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'East' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Set next action or owner' }).first()).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Owner', { exact: true })).toBeFocused()
-  await page.getByRole('button', { name: 'Save', exact: true }).focus()
+  await tabTo(page.getByRole('button', { name: 'Save', exact: true }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toContainText('Saved.')
+  await expect(page.getByRole('heading', { name: 'East' })).toBeFocused()
 })
 
 test('unreadable saved data falls back to the sample with a notice', async ({ page }) => {

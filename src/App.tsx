@@ -12,32 +12,65 @@ import { freshState, load, parseSaved, save, STORAGE_KEY, type Saved } from './s
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 const idFromHash = () => INVOICES.find((i) => i.id === location.hash.slice(1))?.id ?? null
 
+const DISCARD = 'Discard the entry you have not saved?'
+/** Marks a history entry that has the queue right behind it. */
+const FROM_QUEUE = { fromQueue: true }
+
 export function App() {
   const [initial] = useState(load)
   const [state, setState] = useState(initial.state)
   const [saveFailed, setSaveFailed] = useState(initial.problem === 'unavailable')
   const [selectedId, setSelectedId] = useState(idFromHash)
   const [message, setMessage] = useState<string | null>(null)
+  // Loading a whole new data set clears the queue filters; that and a new day close any open form.
+  const [dataSet, setDataSet] = useState(0)
+  const [formSession, setFormSession] = useState(0)
   const dirty = useRef(false)
   const status = useRef<HTMLDivElement>(null)
 
   const desk = useMemo(() => buildDesk(INVOICES, state.events, state.today), [state])
   const selected = desk.items.find((i) => i.c.invoice.id === selectedId) ?? null
 
+  // Browser Back closes the open invoice, and links to an invoice work.
   useEffect(() => {
-    const onHash = () => setSelectedId(idFromHash())
+    const onHash = () => {
+      const id = idFromHash()
+      if (id === selectedId) return
+      if (dirty.current && !window.confirm(DISCARD)) {
+        if (id) history.replaceState(null, '', `#${selectedId}`)
+        else history.pushState(FROM_QUEUE, '', `#${selectedId}`)
+        return
+      }
+      dirty.current = false
+      setSelectedId(id)
+      setMessage(null)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [selectedId])
+
+  // The queue is hidden on phones until the invoice closes, so focus can only return to its row now.
+  const lastOpen = useRef(selectedId)
+  useEffect(() => {
+    if (!selectedId && lastOpen.current) document.querySelector<HTMLElement>(`[data-testid="row-${lastOpen.current}"]`)?.focus()
+    lastOpen.current = selectedId
+  }, [selectedId])
+
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault() }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [])
+
+  useEffect(() => {
     // Another tab saved: show its version instead of overwriting it later.
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
       const other = parseSaved(e.newValue)
       if (other) setState(other)
     }
-    window.addEventListener('hashchange', onHash)
     window.addEventListener('storage', onStorage)
-    return () => {
-      window.removeEventListener('hashchange', onHash)
-      window.removeEventListener('storage', onStorage)
-    }
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   useEffect(() => { if (message) status.current?.scrollIntoView({ block: 'nearest' }) }, [message])
@@ -52,14 +85,25 @@ export function App() {
 
   const hasEntries = state.events.some((e) => e.source === 'operator')
   const replaceAll = () => (!hasEntries && !dirty.current) || window.confirm('This replaces everything recorded in this browser. Continue?')
-  const leaveDraft = () => !dirty.current || window.confirm('Discard the entry you have not saved?')
+  const leaveDraft = () => !dirty.current || window.confirm(DISCARD)
 
   function select(id: string | null) {
     if (id === selectedId || !leaveDraft()) return
     dirty.current = false
+    // Leaves through the hash listener above.
+    if (!id && history.state?.fromQueue) return history.back()
     setSelectedId(id)
     setMessage(null)
-    history.replaceState(null, '', id ? `#${id}` : location.pathname + location.search)
+    if (!id) history.replaceState(null, '', location.pathname + location.search)
+    else if (selectedId) history.replaceState(history.state, '', `#${id}`)
+    else history.pushState(FROM_QUEUE, '', `#${id}`)
+  }
+
+  function loadDataSet(next: Saved, confirmation: string) {
+    if (!replaceAll()) return
+    commit(next, confirmation)
+    setDataSet((n) => n + 1)
+    setFormSession((n) => n + 1)
   }
 
   function record(invoiceId: string, draft: Draft) {
@@ -73,6 +117,7 @@ export function App() {
     if (!leaveDraft()) return
     const today = addDays(state.today, days)
     commit({ ...state, today }, `Simulated day is now ${formatDate(today)}.`)
+    setFormSession((n) => n + 1)
   }
 
   return (
@@ -85,8 +130,8 @@ export function App() {
         <DemoBar
           today={state.today}
           onNextDay={() => moveDay(1)}
-          onReset={() => replaceAll() && commit(freshState(), 'The six sample invoices are back to their starting point.')}
-          onResolveAll={() => replaceAll() && commit({ ...state, events: [...SEED_EVENTS, ...allResolvedExample(state.today)] }, 'Example loaded: all six invoices resolved with invented results.')}
+          onReset={() => loadDataSet(freshState(), 'The six sample invoices are back to their starting point.')}
+          onResolveAll={() => loadDataSet({ ...state, events: [...SEED_EVENTS, ...allResolvedExample(state.today)] }, 'Example loaded: all six invoices resolved with invented results.')}
         />
       </header>
 
@@ -100,7 +145,7 @@ export function App() {
       <Totals desk={desk} />
 
       <main className={selected ? 'desk has-selection' : 'desk'}>
-        <Queue desk={desk} selectedId={selectedId} onSelect={select} />
+        <Queue key={dataSet} desk={desk} selectedId={selectedId} onSelect={select} />
         <div className="detail-column">
           <div className="saved" role="status" ref={status}>{message}</div>
           {selected
@@ -108,14 +153,10 @@ export function App() {
                 key={selected.c.invoice.id}
                 item={selected}
                 today={state.today}
+                formSession={formSession}
                 onRecord={(draft) => record(selected.c.invoice.id, draft)}
                 onDirty={(value) => { dirty.current = value }}
-                onBack={() => {
-                  const id = selected.c.invoice.id
-                  select(null)
-                  // The queue is hidden on phones until the invoice closes.
-                  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="row-${id}"]`)?.focus())
-                }}
+                onBack={() => select(null)}
               />
             : <div className="placeholder">
                 <h2>Choose an invoice</h2>

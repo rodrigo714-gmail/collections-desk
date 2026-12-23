@@ -51,6 +51,10 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
     const draft = readDraft(type, get)
     const found = validate(draft, c, today)
     if (type === 'payment_received' && !data.has('confirmed')) found.confirmed = `Confirm that the full ${amount} arrived.`
+    // The browser reports an impossible date such as 31 February as an empty value.
+    for (const input of form.current!.querySelectorAll<HTMLInputElement>('input[type=date]')) {
+      if (input.validity.badInput) found[input.name] = 'Enter a real calendar date.'
+    }
     setErrors(found)
     const first = Object.keys(found)[0]
     if (first) form.current!.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()

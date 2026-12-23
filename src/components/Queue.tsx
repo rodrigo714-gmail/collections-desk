@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DAILY_PICKS, type Desk } from '../domain/desk'
 import { formatMoney, plural } from '../domain/dates'
 import { isActive, TIERS, type QueueItem } from '../domain/rules'
@@ -32,23 +32,27 @@ export function Queue({ desk, selectedId, onSelect }: Props) {
   const row = (item: QueueItem) => (
     <Row key={item.c.invoice.id} item={item} suggested={desk.suggestedIds.has(item.c.invoice.id)} selected={item.c.invoice.id === selectedId} onSelect={onSelect} />
   )
-  const showAll = () => { setFilterId('open'); setSearch('') }
+  // Both buttons disappear when used, so the focus moves to the control they changed.
+  const searchBox = useRef<HTMLInputElement>(null)
+  const filters = useRef<HTMLFieldSetElement>(null)
+  const showAll = () => { setFilterId('open'); setSearch(''); searchBox.current?.focus() }
+  const showResolved = () => { setFilterId('done'); filters.current?.querySelector<HTMLElement>('[value=done]')?.focus() }
 
   return (
     <section className="queue" aria-labelledby="queue-title">
       <h2 id="queue-title">Overdue queue</h2>
       <div className="controls">
-        <fieldset>
+        <fieldset ref={filters}>
           <legend className="sr-only">Filter by situation</legend>
           {FILTERS.map((f) => (
             <label key={f.id}>
-              <input type="radio" name="filter" checked={filterId === f.id} onChange={() => setFilterId(f.id)} />
+              <input type="radio" name="filter" value={f.id} checked={filterId === f.id} onChange={() => setFilterId(f.id)} />
               <span>{f.label} <b>{desk.items.filter(f.test).length}</b></span>
             </label>
           ))}
         </fieldset>
         <label className="field">Find customer
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input ref={searchBox} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label className="field">Order by
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -66,7 +70,7 @@ export function Queue({ desk, selectedId, onSelect }: Props) {
           ? <div className="empty">
               <h3>Every invoice is resolved</h3>
               <p>{formatMoney(desk.totals.paid)} was recorded as received and {formatMoney(desk.totals.closed)} was closed without payment. There is nothing left to follow up.</p>
-              <button type="button" onClick={() => setFilterId('done')}>Review resolved invoices</button>
+              <button type="button" onClick={showResolved}>Review resolved invoices</button>
             </div>
           : <div className="empty">
               <h3>No invoices match</h3>
