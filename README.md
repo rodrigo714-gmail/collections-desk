@@ -86,15 +86,15 @@ $env:E2E_BASE_URL="https://rodrigo714-gmail.github.io/collections-desk/"; npm ru
 - **React, TypeScript and Vite as a static site.** One user and no integrations, so there is no server to run or fail.
 - **An append-only event list.** Case status is always replayed from history (`src/domain/caseState.ts`), never stored. A reminder cannot become a settlement by accident, because only one event type adds cash. Undo adds an entry and keeps the original visible.
 - **Rules are pure functions** in `src/domain`, separate from the screens, so the boundaries can be tested directly.
-- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so. Each save builds on what is stored at that moment, so a second open tab is not overwritten.
+- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so. Two open tabs join their entries instead of overwriting each other.
 - **A fixed sample day** (14 December 2026) that you can move forward, so every reviewer sees the same queue.
 
 ## What was tested
 
 Automated, and run before each deploy:
 
-- 64 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, contact made through a planned action, and the money and undo rules over random histories.
-- 21 browser tests in Chromium: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, browser Back, and two open tabs.
+- 66 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, contact made through a planned action, and the money and undo rules over random histories.
+- 23 browser tests in Chromium: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, browser Back, and two open tabs.
 
 Checked by hand and not on each deploy: the same browser tests in Playwright's Firefox and WebKit builds.
 

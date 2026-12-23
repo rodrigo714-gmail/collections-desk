@@ -4,7 +4,7 @@ import { buildDesk } from '../../src/domain/desk'
 import { INVOICES, SAMPLE_DAY, SEED_EVENTS } from '../../src/domain/seed'
 import type { CaseEvent } from '../../src/domain/types'
 import { validate } from '../../src/domain/validation'
-import { parseSaved } from '../../src/storage'
+import { freshState, merge, parseSaved, type Saved } from '../../src/storage'
 
 // Regressions found in an outside review of the first version.
 type Step = { type: CaseEvent['type'] } & Record<string, unknown>
@@ -123,5 +123,25 @@ describe('wording', () => {
   it('does not call an old invoice "only" some days overdue', () => {
     expect(find('GROVE', []).why?.urgency).toMatch(/^Only 5 days/)
     expect(find('GROVE', [], day(45)).why?.urgency).toMatch(/^50 days/)
+  })
+})
+
+describe('two tabs', () => {
+  const entry = (id: string, invoiceId: string) => ({ id, invoiceId, at: SAMPLE_DAY, source: 'operator', type: 'promise_recorded', promisedFor: day(3), note: '' }) as CaseEvent
+  const withEntries = (...added: CaseEvent[]): Saved => ({ ...freshState(), events: [...SEED_EVENTS, ...added] })
+  const a = entry('m1-a', 'EAST')
+  const b = entry('m2-b', 'BROOK')
+
+  it('keep both entries, in the same order, whichever tab joins them', () => {
+    const joined = withEntries(a, b)
+    expect(merge(withEntries(a), withEntries(b))).toEqual(joined)
+    expect(merge(withEntries(b), withEntries(a))).toEqual(joined)
+  })
+
+  it('do not bring old entries back after one of them resets the data', () => {
+    const reset = { ...freshState(), set: 'm3-c' }
+    expect(merge(withEntries(a), reset)).toBe(reset)
+    expect(merge(reset, withEntries(a))).toBe(reset)
+    expect(parseSaved(JSON.stringify(reset))).toEqual(reset)
   })
 })

@@ -4,7 +4,12 @@ import type { CaseEvent, ISODate } from './domain/types'
 
 export const STORAGE_KEY = 'collections-desk/v1'
 
-export interface Saved { today: ISODate; events: CaseEvent[] }
+export interface Saved {
+  today: ISODate
+  events: CaseEvent[]
+  /** Changes when the whole data set is replaced. Later ids sort higher; missing until the first replacement. */
+  set?: string
+}
 
 export const freshState = (): Saved => ({ today: SAMPLE_DAY, events: SEED_EVENTS })
 
@@ -42,10 +47,25 @@ export function parseSaved(raw: string): Saved | null {
     // Without its sample facts a disputed invoice would look collectible.
     const ids = new Set(data.events.map((e) => e.id))
     if (!SEED_EVENTS.every((e) => ids.has(e.id))) return null
-    return { today: data.today, events: data.events }
+    return { today: data.today, events: data.events, ...(typeof data.set === 'string' && { set: data.set }) }
   } catch {
     return null
   }
+}
+
+/**
+ * Joins what two tabs know. Browsers pass changes between tabs with a delay, so both can save over each other.
+ * Entries are only ever added, so keeping all of them loses nothing, and both tabs reach the same result.
+ */
+export function merge(ours: Saved, theirs: Saved): Saved {
+  if (ours.set !== theirs.set) return (ours.set ?? '') > (theirs.set ?? '') ? ours : theirs
+  const known = new Set(theirs.events.map((e) => e.id))
+  const missing = ours.events.filter((e) => !known.has(e.id))
+  const today = ours.today > theirs.today ? ours.today : theirs.today
+  if (missing.length === 0) return today === theirs.today ? theirs : { ...theirs, today }
+  // Ids start with the time they were created.
+  const added = [...theirs.events, ...missing].filter((e) => e.source === 'operator').sort((a, b) => (a.id < b.id ? -1 : 1))
+  return { ...theirs, today, events: [...theirs.events.filter((e) => e.source === 'sample'), ...added] }
 }
 
 /** What is saved right now, which another tab may have changed. Null if there is nothing usable. */

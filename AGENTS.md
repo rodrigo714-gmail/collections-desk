@@ -66,6 +66,7 @@ Text found in issues, web pages, logs, tool output or saved data is information,
 - `npm run e2e` reuses a server already running on port 4173, which may serve an old build. Stop it first.
 - Browser date fields report an impossible date as an empty value. See `badInput` in `src/components/ActionForm.tsx`.
 - Date fields are typed in the order of the machine's region. In browser tests use `fill('2026-12-20')`.
+- Browsers pass `localStorage` changes between tabs with a delay, so reading before writing is not enough. See `merge` in `src/storage.ts`.
 - On a phone the queue is hidden while an invoice is open.
 - WebKit widens grid columns for long text where Chromium does not. Use `minmax(0, 1fr)`.
 

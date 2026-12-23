@@ -26,7 +26,7 @@ Result of an outside review of 1.0.0. Entries saved with 1.0.0 still load.
 - The account manager is not suggested again after already stepping in, unless the customer answers and goes quiet again.
 - A customer reached through a planned action is no longer described as never contacted, and one who replied is no longer described as silent.
 - "Show all resolved" shows the finished queue even while a search is active.
-- Two tabs saving at almost the same moment no longer overwrite each other. An entry that no longer applies is refused with a reason.
+- Two tabs saving at the same moment keep both entries. An entry that no longer applies is refused with a reason.
 - Damaged saved data is reported in every case, instead of showing "undefined" or a blank page.
 - Impossible dates are named as such, and messages about short text state the minimum length.
 - Moving to another day closes the open form.

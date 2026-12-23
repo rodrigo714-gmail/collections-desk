@@ -9,7 +9,7 @@ import { addDays, formatDate, formatMoney } from './domain/dates'
 import { allResolvedExample, INVOICES, SEED_EVENTS } from './domain/seed'
 import type { CaseEvent, Draft } from './domain/types'
 import { validate } from './domain/validation'
-import { freshState, load, parseSaved, readSaved, save, STORAGE_KEY, type Saved } from './storage'
+import { freshState, load, merge, parseSaved, readSaved, save, STORAGE_KEY, type Saved } from './storage'
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 const idFromHash = () => INVOICES.find((i) => i.id === location.hash.slice(1))?.id ?? null
@@ -21,6 +21,9 @@ const FROM_QUEUE = { fromQueue: true }
 export function App() {
   const [initial] = useState(load)
   const [state, setState] = useState(initial.state)
+  /** Same as `state`, but already current between a save and the next render. */
+  const current = useRef(state)
+  const show = (next: Saved) => { current.current = next; setState(next) }
   const [saveFailed, setSaveFailed] = useState(initial.problem === 'unavailable')
   const [selectedId, setSelectedId] = useState(idFromHash)
   const [message, setMessage] = useState<{ text: string; saved: boolean } | null>(null)
@@ -65,11 +68,14 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    // Another tab saved: show its version instead of overwriting it later.
+    // Another tab saved. If it had not seen our last entry, its save replaced ours: store both again.
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
       const other = parseSaved(e.newValue)
-      if (other) setState(other)
+      if (!other) return
+      const both = merge(current.current, other)
+      show(both)
+      if (both !== other) setSaveFailed(!save(both))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -77,12 +83,15 @@ export function App() {
 
   useEffect(() => { if (message) status.current?.scrollIntoView({ block: 'nearest' }) }, [message])
 
-  /** Build on what is stored, not on what this tab last drew: two tabs can save at almost the same moment. */
-  const latest = (): Saved => (saveFailed ? state : readSaved() ?? state)
+  /** Includes anything another tab stored that this one has not drawn yet. */
+  const latest = (): Saved => {
+    const stored = readSaved()
+    return stored ? merge(current.current, stored) : current.current
+  }
 
   function commit(next: Saved, confirmation: string) {
     const ok = save(next)
-    setState(next)
+    show(next)
     setSaveFailed(!ok)
     setMessage(ok ? { text: `Saved. ${confirmation}`, saved: true } : null)
     dirty.current = false
@@ -106,7 +115,7 @@ export function App() {
 
   function loadDataSet(next: Saved, confirmation: string) {
     if (!replaceAll()) return
-    commit(next, confirmation)
+    commit({ ...next, set: newId() }, confirmation)
     setDataSet((n) => n + 1)
     setFormSession((n) => n + 1)
   }
@@ -114,13 +123,13 @@ export function App() {
   /** False if another tab changed the invoice so that this entry no longer applies. */
   function record(invoiceId: string, draft: Draft): boolean {
     const base = latest()
-    const current = buildCase(INVOICES.find((i) => i.id === invoiceId)!, base.events)
+    const invoiceNow = buildCase(INVOICES.find((i) => i.id === invoiceId)!, base.events)
     const stale = draft.type === 'voided'
-      ? lastUndoable(current)?.id !== draft.targetId
-      : Object.keys(validate(draft, current, base.today)).length > 0
+      ? lastUndoable(invoiceNow)?.id !== draft.targetId
+      : Object.keys(validate(draft, invoiceNow, base.today)).length > 0
     if (stale) {
-      setState(base)
-      setMessage({ text: `Not saved. ${current.invoice.customer} was changed in another tab. Check it and try again.`, saved: false })
+      show(base)
+      setMessage({ text: `Not saved. ${invoiceNow.invoice.customer} was changed in another tab. Check it and try again.`, saved: false })
       return false
     }
     const event = { ...draft, id: newId(), invoiceId, at: base.today, source: 'operator' } as CaseEvent

@@ -198,3 +198,41 @@ test('two tabs do not overwrite each other, even before one hears about the othe
   await expect(late.getByTestId('total-paid')).toHaveText('$9,000')
   await expect(late.getByTestId('total-promised')).toHaveText('$7,800')
 })
+
+test('two tabs saving at the same instant keep both entries', async ({ context, page }) => {
+  const other = await context.newPage()
+  await other.goto('./')
+  for (const [tab, id] of [[page, 'EAST'], [other, 'BROOK']] as const) {
+    await row(tab, id).click()
+    await button(tab, 'Record a payment promise').click()
+    await tab.getByLabel('Customer will pay on').fill('2026-12-20')
+  }
+  const at = Date.now() + 700
+  await Promise.all([page, other].map((tab) => tab.evaluate((time) => new Promise<void>((done) => {
+    const wait = () => {
+      if (Date.now() < time) return void setTimeout(wait, 0)
+      document.querySelector<HTMLElement>('.action-form [type=submit]')!.click()
+      done()
+    }
+    wait()
+  }), at)))
+  // $6,000 from Crest at the start, plus both new promises.
+  for (const tab of [page, other]) await expect(tab.getByTestId('total-promised')).toHaveText('$16,800')
+  await page.reload()
+  await expect(page.getByTestId('total-promised')).toHaveText('$16,800')
+})
+
+test('a reset in one tab reaches the other and stays', async ({ context, page }) => {
+  const other = await context.newPage()
+  await other.goto('./')
+  await row(page, 'BROOK').click()
+  await button(page, 'Record a payment promise').click()
+  await page.getByLabel('Customer will pay on').fill('2026-12-20')
+  await save(page)
+  await expect(other.getByTestId('total-promised')).toHaveText('$7,800')
+  answerDialogs(other, true)
+  await button(other, 'Reset sample data').click()
+  await expect(page.getByTestId('total-promised')).toHaveText('$6,000')
+  await page.reload()
+  await expect(page.getByTestId('total-promised')).toHaveText('$6,000')
+})
