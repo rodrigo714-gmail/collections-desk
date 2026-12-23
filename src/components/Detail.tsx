@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react'
+import { lastUndoable } from '../domain/caseState'
+import { formatDate, formatMoney, plural } from '../domain/dates'
+import { OWNER_LABEL, type FormType, type QueueItem } from '../domain/rules'
+import type { Draft, ISODate, NextAction } from '../domain/types'
+import { blockedReason } from '../domain/validation'
+import { ActionForm } from './ActionForm'
+import { History } from './History'
+
+interface Props {
+  item: QueueItem
+  today: ISODate
+  onRecord: (draft: Draft) => void
+  onDirty: (dirty: boolean) => void
+  onBack: () => void
+}
+
+const FOLLOW_UP: FormType[] = ['followup_logged', 'action_planned', 'promise_recorded']
+const RESOLVE: FormType[] = ['payment_received', 'closed_without_payment']
+
+export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
+  const { c, suggestion, why } = item
+  const { invoice, next } = c
+  const [form, setForm] = useState<{ type: FormType; prefill?: NextAction } | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const undoable = lastUndoable(c)
+
+  // Move keyboard and screen reader users to the invoice they opened.
+  useEffect(() => { heading.current?.focus({ preventScroll: window.innerWidth > 860 }) }, [])
+
+  const close = () => { setForm(null); onDirty(false); heading.current?.focus({ preventScroll: true }) }
+  const open = (type: FormType, prefill?: NextAction) => { onDirty(false); setForm({ type, prefill }) }
+
+  const labels: Record<FormType, string> = {
+    followup_logged: 'Log a follow-up',
+    action_planned: next ? 'Change next action or owner' : 'Set next action or owner',
+    action_completed: 'Mark planned action done',
+    promise_recorded: c.promisedFor ? 'Record a new promise' : 'Record a payment promise',
+    dispute_recorded: c.dispute ? 'Update the dispute' : 'Mark a dispute',
+    dispute_resolved: 'Settle the dispute',
+    payment_received: 'Mark payment received',
+    closed_without_payment: 'Close without payment',
+  }
+
+  const choice = (type: FormType) => (
+    <button key={type} type="button" onClick={() => open(type)}>{labels[type]}</button>
+  )
+  const available = (types: FormType[]) => types.filter((t) => !blockedReason(c, t))
+
+  return (
+    <article className="detail" aria-labelledby="detail-title">
+      <button type="button" className="back" onClick={onBack}>Back to queue</button>
+      <header>
+        <h2 id="detail-title" tabIndex={-1} ref={heading}>{invoice.customer}</h2>
+        <p className="big-amount">{formatMoney(invoice.amountCents)}</p>
+        <p className="facts">
+          <span className={`status ${item.money}`} data-testid="detail-status">{item.status}</span>
+          <span>Due {formatDate(invoice.dueDate)}{!c.settled && `, ${plural(item.daysOverdue, 'day')} overdue`}</span>
+        </p>
+      </header>
+
+      {next && (
+        <section className="next-action" aria-label="Next action">
+          <h3>{next.kind === 'planned' ? 'Next action, not done yet' : 'Follow-up sent, waiting for a reply'}</h3>
+          <p>{next.action}</p>
+          <p className="muted">{OWNER_LABEL[next.owner]}, by {formatDate(next.dueDate)}</p>
+        </section>
+      )}
+
+      {why && (
+        <section className="suggestion" aria-label="Suggested action">
+          <h3>{suggestion ? suggestion.title : 'No action today'}</h3>
+          <dl>
+            <div><dt>Can we collect it?</dt><dd>{why.recoverability}</dd></div>
+            <div><dt>Why now?</dt><dd>{why.urgency}</dd></div>
+            <div><dt>Customer relationship</dt><dd>{why.relationship}</dd></div>
+          </dl>
+          {suggestion && form === null && (
+            <button type="button" className="primary" onClick={() => open(suggestion.form, suggestion.prefill)}>
+              {labels[suggestion.form]}
+            </button>
+          )}
+        </section>
+      )}
+
+      {form ? (
+        <ActionForm
+          key={form.type}
+          type={form.type}
+          title={labels[form.type]}
+          prefill={form.prefill}
+          c={c}
+          today={today}
+          onDirty={() => onDirty(true)}
+          onCancel={close}
+          onSubmit={(draft) => { onRecord(draft); close() }}
+        />
+      ) : !c.settled && (
+        <section className="choices" aria-label="All actions">
+          <h3>{suggestion ? 'Or do something else' : 'Other actions'}</h3>
+          <div role="group" aria-label="Follow up">{available(FOLLOW_UP).map(choice)}</div>
+          <div role="group" aria-label="Dispute and planned work">{available(['action_completed', 'dispute_recorded', 'dispute_resolved']).map(choice)}</div>
+          <div role="group" aria-label="Resolve the invoice">{available(RESOLVE).map(choice)}</div>
+          {c.dispute && <p className="muted">A payment promise cannot be recorded while the dispute is open.</p>}
+        </section>
+      )}
+
+      {!c.settled && (
+        <section>
+          <h3>What we do not know</h3>
+          <p className="muted">From the original sample. Notes you add appear in the history.</p>
+          <ul className="unknowns">{invoice.unknowns.map((u) => <li key={u}>{u}</li>)}</ul>
+        </section>
+      )}
+
+      <section>
+        <h3>History</h3>
+        <History c={c} />
+        {undoable && form === null && (
+          <button type="button" onClick={() => onRecord({ type: 'voided', targetId: undoable.id })}>Undo last entry</button>
+        )}
+      </section>
+    </article>
+  )
+}

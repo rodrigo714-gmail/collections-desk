@@ -1,0 +1,106 @@
+# Collections desk
+
+A small prototype that helps a finance operator choose three useful follow-ups each morning from a queue of overdue invoices.
+
+**Live prototype:** https://rodrigo714-gmail.github.io/collections-desk/
+
+All customers and amounts are fictional. Nothing is sent, charged or synced. No login is needed.
+
+## Three-minute walkthrough
+
+Use **Reset sample data** first if you have already clicked around.
+
+1. **Read the queue.** East, Dune and Aster are marked as today's picks. Every group states its rule.
+2. **Compare Brook and Aster.** Brook ($1,800, never contacted) gets a friendly first reminder. Aster ($12,000, disputed quantities) gets routed to the account manager, because a reminder would ignore the complaint.
+3. **Save Aster's next action.** Open Aster, choose **Set next action or owner**, and save the prefilled form. Aster moves to Waiting. Disputed money stays at $14,400 and cash stays at $0.
+4. **Reload the page.** The action, owner and date are still there.
+5. **Watch a promise break.** Open Crest and use **Go to next day**. On day 2 it reads "Promised for today". On day 3 it reads "Promise broken 1 day ago" and moves to Act first.
+6. **Try an invalid payment.** Open East, choose **Mark payment received** and save it empty. Then add a reference, tick the confirmation and save. Cash becomes $9,000 and follow-ups completed does not change. **Undo last entry** reverses it.
+7. **See the empty states.** Search for "zzz". Then use **Show all resolved**.
+
+## Who it is for
+
+| | |
+| --- | --- |
+| Buyer | The finance manager of a B2B distributor that sells on credit |
+| Primary user | A finance operator with 30 minutes each morning |
+| Outcome sought | Collect undisputed cash sooner, without damaging customers who have a valid complaint or a live promise |
+| Workflow replaced | Sorting a spreadsheet by age and looking for notes in other places |
+
+## How the queue is ordered
+
+There is no score. An invoice goes into the first group that fits, then larger amounts come first, then older ones.
+
+| Group | Rule | At the start |
+| --- | --- | --- |
+| Act first | Undisputed, and something already slipped: a broken promise, 2 or more unanswered follow-ups, or 30 or more days overdue with no commitment. Also any planned action past its date | East, Dune |
+| Unblock a dispute | The customer contests the invoice | Aster, Grove |
+| Routine follow-up | Undisputed and recent | Brook |
+| Waiting | A promise is not due yet, or a next action has a future date | Crest |
+
+Each suggestion answers three questions: can we collect it, why now, and what it does to the customer relationship.
+
+**Main trade-off.** Aster is the largest invoice but comes third. It is not collectible today, so East and Dune go first. It still beats Brook, because a dispute with no owner keeps ageing, while a 10-day-old first reminder can wait a day. The cost is that a large, recent invoice can sit below a small dispute. **Order by: Largest amount** shows that view.
+
+## Rules a reviewer may want to check
+
+- **Promises.** A promise covers the whole promised day and is broken from the next day. A new promise replaces the old one. A promise cannot be recorded while a dispute is open.
+- **Disputes.** The whole amount is held out of collectible cash, because the sample does not say how much is contested. An unchecked claim (Grove) goes to the operator to verify. A known disagreement (Aster) goes to the account manager. Treating Aster as known and Grove as unchecked is my reading of the brief.
+- **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue.
+- **Money.** Only **Mark payment received** adds to cash. Closing without payment (credit note, reissue, write-off) leaves the queue but is counted separately. Collectible + disputed + promised always equals open overdue.
+- **Handled today** counts invoices you acted on today that need nothing else today. After three, the app stops suggesting more.
+- **Partial payments are out of scope.** The payment form accepts only the full amount and says so. Changing an amount after a dispute is also out: close the invoice as reissued.
+- **Missing facts stay missing.** Sample events have no dates because the brief gives none. Each invoice lists what we do not know. Account manager availability is stated only for East.
+
+The 2-follow-up, 30-day and 90-day (date typo guard) limits are my assumptions, not customer policy. They are constants in `src/domain/rules.ts` and `validation.ts`.
+
+## Success metric
+
+**Share of collectible cash received within 14 days of a completed follow-up.** For each completed follow-up on an undisputed invoice, check whether full payment was confirmed in the bank within 14 days. Divide the dollars received by the dollars followed up, counting each invoice once.
+
+To measure it, record 4 weeks with the current spreadsheet as a baseline, then compare 4 weeks with the tool. Results can still move with customer mix and season, so a before/after comparison is evidence and not proof. Watch two guardrails: follow-ups completed per day (activity, not success) and reminders sent to customers with an open dispute (should be zero).
+
+The prototype has produced no real recovery and I did no customer research. The screen keeps cash received and follow-ups completed as separate figures for this reason.
+
+## Run it locally
+
+Needs Node 20.19 or later.
+
+```bash
+npm install
+npm run dev                                   # development server
+npm test                                      # rules, validation and storage
+npx playwright install chromium && npm run e2e  # browser checks on the built app
+E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  # same checks, deployed site
+```
+
+## Engineering choices
+
+- **React, TypeScript and Vite as a static site.** One user and no integrations, so there is no server to run or fail.
+- **An append-only event list.** Case status is always replayed from history (`src/domain/caseState.ts`), never stored. A reminder cannot become a settlement by accident, because only one event type adds cash. Undo adds an entry and keeps the original visible.
+- **Rules are pure functions** in `src/domain`, separate from the screens, so the boundaries can be tested directly.
+- **Browser storage.** Changes are saved in `localStorage` and read back before the app says "Saved". They stay in one browser on one device. If saving fails or the saved data is unreadable, the app says so.
+- **A fixed sample day** (14 December 2026) that you can move forward, so every reviewer sees the same queue.
+
+## What was tested
+
+Automated, and run before each deploy:
+
+- 40 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, and damaged storage.
+- 8 browser tests: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, and a 360-pixel-wide screen.
+
+Not tested: Safari and Firefox, a real screen reader, use by a real finance operator, more than six invoices, and two tabs saving at the same moment.
+
+## Known limitations and next steps
+
+- One browser, no shared data. The account manager is simulated: the handover is recorded, not sent.
+- No partial payments, amount changes, public holidays or time zones.
+- A promise can be recorded for a date up to 90 days away with no approval step.
+
+Next I would watch an operator use it on a real morning, test the 2-follow-up and 30-day limits against past invoices, and then add partial payments and a shared database.
+
+Left out on purpose: bank connections, sending reminders, ledger sync, legal collections, an account manager screen, login, and any AI or predictive feature. Simple, explainable rules cover this decision, and a prediction would need payment history that we do not have.
+
+## AI contribution
+
+Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks.
