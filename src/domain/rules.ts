@@ -74,7 +74,7 @@ export function assess(c: CaseState, today: ISODate): Assessment {
   }
 
   // A plan that has reached its date is unfinished work until someone records the result.
-  if (next?.kind === 'planned') {
+  if (next?.kind === 'planned' && next.dueDate <= today) {
     const late = daysBetween(next.dueDate, today)
     const mine = next.owner === 'operator'
     return {
