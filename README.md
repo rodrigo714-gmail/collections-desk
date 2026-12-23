@@ -117,4 +117,6 @@ Left out on purpose: bank connections, sending reminders, ledger sync, legal col
 
 ## AI contribution
 
-Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the automated checks. [AGENTS.md](AGENTS.md) holds the working rules for any coding agent.
+Claude Code (Claude Opus 5.6) proposed the rules, wrote the code, tests and this README from the exercise brief, and ran the checks, including a pass over every action on the published site.
+
+My part was direction. After the first version I had a separate Claude Code session review it as a strict outsider. It reported 16 problems, which version 1.1.0 fixes. I kept the priority order the agent proposed: East and Dune before Aster. I also tried the published app myself and it worked. For the full set of cases I relied on the automated tests and the agent's checks. [AGENTS.md](AGENTS.md) holds the working rules for any coding agent.
