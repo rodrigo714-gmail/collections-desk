@@ -2,6 +2,15 @@
 
 Changes a user or reviewer would notice. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The queue and the invoice show how many promises a customer has broken, even while a new date is pending. The order does not change.
+- `docs/decisions.md`: the main choices, what was rejected, and what would change them.
+- 28 collection situations with their expected advice, and 5 comparisons of which invoice goes first, written before running the code.
+- Pull requests are tested in Firefox, WebKit and two emulated phones as well, with automatic accessibility checks and a dependency audit.
+
 ## [1.1.0] - 2026-12-23
 
 Result of an outside review of 1.0.0. Entries saved with 1.0.0 still load.
