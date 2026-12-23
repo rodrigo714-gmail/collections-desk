@@ -2,7 +2,7 @@
 
 Changes a user or reviewer would notice. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-23
 
 ### Added
 
@@ -47,5 +47,6 @@ Result of an outside review of 1.0.0. Entries saved with 1.0.0 still load.
 
 - First version: prioritized queue of six sample invoices, eight actions, undo, totals that keep promises apart from cash, and changes saved in the browser.
 
-[1.1.0]: https://github.com/rodrigo714-gmail/collections-desk/compare/3ef5e78...main
+[1.2.0]: https://github.com/rodrigo714-gmail/collections-desk/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/rodrigo714-gmail/collections-desk/compare/3ef5e78...v1.1.0
 [1.0.0]: https://github.com/rodrigo714-gmail/collections-desk/tree/3ef5e78
