@@ -103,7 +103,7 @@ Automated, and run on every pull request and before each deploy:
 - **Unit tests:** starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, damaged storage, plans kept alongside follow-ups, contact made through a planned action, and the money and undo rules over random histories.
 - **Browser tests** in Chromium, Firefox, WebKit and two emulated phones: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, a 360-pixel-wide screen, long links, unsaved drafts, impossible dates, focus, browser Back, two open tabs, and automatic accessibility checks on every form and notice.
 
-Not tested: Safari itself, a real phone, a real screen reader, use by a real finance operator, and more than six invoices.
+Not tested: Safari itself (including what it says about an impossible date), a real phone, a real screen reader, use by a real finance operator, and more than six invoices.
 
 ## Known limitations and next steps
 
