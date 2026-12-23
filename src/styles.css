@@ -74,8 +74,7 @@ i.collectible { background: var(--collectible); } i.disputed { background: var(-
 .who em { font-style: normal; font-size: .78rem; font-weight: 600; color: #fff; background: var(--green); border-radius: 4px; padding: 1px 7px; }
 .amount { font-size: 1.05rem; font-weight: 600; text-align: right; }
 .status { font-size: .9rem; font-weight: 600; }
-.status.collectible { color: var(--red); } .status.disputed { color: var(--violet); } .status.promised { color: var(--amber); } .status.paid, .status.closed { color: var(--green); }
-.tier.waiting .status.collectible, .tier.routine .status.collectible { color: var(--ink); }
+.status.act_first.collectible { color: var(--red); } .status.disputed { color: var(--violet); } .status.promised { color: var(--amber); } .status.paid, .status.closed { color: var(--green); }
 .age { font-size: .9rem; color: var(--muted); text-align: right; }
 .next { grid-column: 1 / -1; font-size: .9rem; color: var(--muted); margin-top: 3px; }
 .empty, .placeholder { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 24px; display: grid; gap: 8px; justify-items: start; }

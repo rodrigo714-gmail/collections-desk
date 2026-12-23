@@ -68,6 +68,14 @@ describe('promises', () => {
     expect(find('CREST', extra)).toMatchObject({ money: 'collectible', status: 'No payment date agreed' })
   })
 
+  it('a later next action does not hide a promise that breaks meanwhile', () => {
+    const extra = [route('CREST', day(10))]
+    expect(find('CREST', extra, day(2)).tier).toBe('waiting')
+    expect(find('CREST', extra, day(3))).toMatchObject({ tier: 'act_first', status: 'Promise broken 1 day ago' })
+    // Dune's promise was already broken when this check-back was set, so it does wait.
+    expect(find('DUNE', [unanswered('DUNE', day(3))], day(1)).tier).toBe('waiting')
+  })
+
   it('a plan due today on an unbroken promise is not treated as a slipped promise', () => {
     expect(find('CREST', [route('CREST', SAMPLE_DAY)])).toMatchObject({ money: 'promised', tier: 'routine' })
   })
@@ -98,6 +106,13 @@ describe('follow-ups', () => {
     expect(find('ASTER', extra, day(1)).tier).toBe('waiting')
     expect(find('ASTER', extra, day(2)).tier).toBe('unblock')
     expect(find('ASTER', extra, day(3))).toMatchObject({ tier: 'act_first', status: 'Planned action 1 day late' })
+  })
+
+  it('does not suggest escalating again once the account manager has reported', () => {
+    const extra = [route('EAST', day(2)), event('EAST', { type: 'action_completed', note: 'New contact found' })]
+    expect(find('EAST', extra)).toMatchObject({ status: 'Account manager reported back', tier: 'act_first' })
+    expect(find('EAST', extra).suggestion?.prefill).toBeUndefined()
+    expect(find('EAST', [...extra, unanswered('EAST', day(1))], day(1)).status).toBe('3 follow-ups unanswered')
   })
 
   it('finishing dispute work does not settle the dispute', () => {

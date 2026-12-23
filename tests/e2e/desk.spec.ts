@@ -66,6 +66,7 @@ test('payment needs a reference and confirmation, updates totals, and can be und
 test('a logged reminder completes a follow-up but is not cash', async ({ page }) => {
   await row(page, 'BROOK').click()
   await page.getByRole('button', { name: 'Log a follow-up' }).first().click()
+  await page.getByLabel('Channel').selectOption('email')
   await page.getByLabel('Check back on').fill('')
   await save(page)
   await expect(page.getByText('Choose a date.')).toBeVisible()

@@ -104,7 +104,7 @@ function Row({ item, suggested, selected, onSelect }: { item: QueueItem; suggest
       <button type="button" className="row" aria-current={selected || undefined} onClick={() => onSelect(invoice.id)} data-testid={`row-${invoice.id}`}>
         <span className="who"><strong>{invoice.customer}</strong>{suggested && <em>Today’s pick</em>}</span>
         <span className="amount">{formatMoney(invoice.amountCents)}</span>
-        <span className={`status ${item.money}`}>{item.status}</span>
+        <span className={`status ${item.money} ${item.tier}`}>{item.status}</span>
         <span className="age">{item.tier === 'done' ? '' : `${plural(item.daysOverdue, 'day')} overdue`}</span>
         {item.suggestion && <span className="next">{item.suggestion.title}</span>}
       </button>

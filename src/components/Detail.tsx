@@ -54,7 +54,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         <h2 id="detail-title" tabIndex={-1} ref={heading}>{invoice.customer}</h2>
         <p className="big-amount">{formatMoney(invoice.amountCents)}</p>
         <p className="facts">
-          <span className={`status ${item.money}`} data-testid="detail-status">{item.status}</span>
+          <span className={`status ${item.money} ${item.tier}`} data-testid="detail-status">{item.status}</span>
           <span>Due {formatDate(invoice.dueDate)}{!c.settled && `, ${plural(item.daysOverdue, 'day')} overdue`}</span>
         </p>
       </header>
@@ -117,7 +117,7 @@ export function Detail({ item, today, onRecord, onDirty, onBack }: Props) {
         <h3>History</h3>
         <History c={c} />
         {undoable && form === null && (
-          <button type="button" onClick={() => onRecord({ type: 'voided', targetId: undoable.id })}>Undo last entry</button>
+          <button type="button" onClick={() => { onRecord({ type: 'voided', targetId: undoable.id }); heading.current?.focus({ preventScroll: true }) }}>Undo last entry</button>
         )}
       </section>
     </article>

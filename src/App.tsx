@@ -110,7 +110,12 @@ export function App() {
                 today={state.today}
                 onRecord={(draft) => record(selected.c.invoice.id, draft)}
                 onDirty={(value) => { dirty.current = value }}
-                onBack={() => select(null)}
+                onBack={() => {
+                  const id = selected.c.invoice.id
+                  select(null)
+                  // The queue is hidden on phones until the invoice closes.
+                  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="row-${id}"]`)?.focus())
+                }}
               />
             : <div className="placeholder">
                 <h2>Choose an invoice</h2>

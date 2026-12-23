@@ -26,6 +26,12 @@ describe('validation', () => {
     expect(errors('BROOK', followup(false, '', addDays(today, 1)))).toEqual([])
   })
 
+  it('never records a channel or reason nobody chose', () => {
+    expect(errors('BROOK', { type: 'followup_logged', channel: null, replied: false, note: '', checkBackOn: addDays(today, 1) })).toEqual(['channel'])
+    expect(errors('BROOK', { type: 'dispute_recorded', reason: '' as never, checked: false, note: 'Wrong price' })).toEqual(['reason'])
+    expect(errors('BROOK', { type: 'closed_without_payment', reason: '' as never, note: 'Approved' })).toEqual(['reason'])
+  })
+
   it('needs a concrete next action', () => {
     expect(errors('ASTER', { type: 'action_planned', next: { owner: 'account_manager', action: '   ', dueDate: '' } })).toEqual(['action', 'dueDate'])
   })

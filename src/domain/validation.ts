@@ -37,6 +37,7 @@ export function validate(draft: Draft, c: CaseState, today: ISODate): Errors {
 
   switch (draft.type) {
     case 'followup_logged':
+      check('channel', draft.channel ? null : 'Choose a channel.')
       if (draft.replied) check('note', note(draft.note, 'Write what the customer said.'))
       check('checkBackOn', futureDate(draft.checkBackOn ?? '', today, addDays(today, 1)))
       break
@@ -51,6 +52,7 @@ export function validate(draft: Draft, c: CaseState, today: ISODate): Errors {
       check('promisedFor', futureDate(draft.promisedFor, today, today))
       break
     case 'dispute_recorded':
+      check('reason', draft.reason ? null : 'Choose what the dispute is about.')
       check('note', note(draft.note, 'Write what the customer disputes.'))
       break
     case 'dispute_resolved':
@@ -64,6 +66,7 @@ export function validate(draft: Draft, c: CaseState, today: ISODate): Errors {
       check('reference', draft.reference.trim().length < 3 ? 'Enter the bank or remittance reference.' : null)
       break
     case 'closed_without_payment':
+      check('reason', draft.reason ? null : 'Choose a reason.')
       check('note', note(draft.note, 'Write who approved this and why.'))
       break
     case 'voided':

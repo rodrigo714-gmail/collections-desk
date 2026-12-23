@@ -44,9 +44,9 @@ Each suggestion answers three questions: can we collect it, why now, and what it
 
 ## Rules a reviewer may want to check
 
-- **Promises.** A promise covers the whole promised day and is broken from the next day. A new promise replaces the old one. A promise cannot be recorded while a dispute is open.
+- **Promises.** A promise covers the whole promised day and is broken from the next day. It then moves up even if a later next action was already set. A new promise replaces the old one. A promise cannot be recorded while a dispute is open.
 - **Disputes.** The whole amount is held out of collectible cash, because the sample does not say how much is contested. An unchecked claim (Grove) goes to the operator to verify. A known disagreement (Aster) goes to the account manager. Treating Aster as known and Grove as unchecked is my reading of the brief.
-- **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue.
+- **Follow-ups.** A follow-up cannot be saved without a check-back date, or without a note if the customer replied. A *planned* action is not a completed follow-up. When its date arrives, the invoice returns to the queue. Once the account manager reports back, the app asks for the next step and does not suggest escalating again.
 - **Money.** Only **Mark payment received** adds to cash. Closing without payment (credit note, reissue, write-off) leaves the queue but is counted separately. Collectible + disputed + promised always equals open overdue.
 - **Handled today** counts invoices you acted on today that need nothing else today. After three, the app stops suggesting more.
 - **Partial payments are out of scope.** The payment form accepts only the full amount and says so. Changing an amount after a dispute is also out: close the invoice as reissued.
@@ -86,7 +86,7 @@ E2E_BASE_URL=https://rodrigo714-gmail.github.io/collections-desk/ npm run e2e  #
 
 Automated, and run before each deploy:
 
-- 40 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, and damaged storage.
+- 43 unit tests: starting queue and totals, promise on day 0, 2 and 3, first and second unanswered follow-up, 29 and 30 days overdue, late planned actions, payment, closing, undo, invalid input, and damaged storage.
 - 8 browser tests: Aster and Brook with save and reload, promise breaking, invalid then valid payment, reminder without cash, both empty states, keyboard-only use, damaged storage, and a 360-pixel-wide screen.
 
 Not tested: Safari and Firefox, a real screen reader, use by a real finance operator, more than six invoices, and two tabs saving at the same moment.

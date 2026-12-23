@@ -28,6 +28,9 @@ const HELP: Record<FormType, string> = {
   closed_without_payment: 'The invoice leaves the queue. It is never counted as cash received.',
 }
 
+/** No default: a preselected reason or channel would record something nobody said. */
+const CHOOSE = <option value="" disabled>Choose…</option>
+
 export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, onSubmit }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
@@ -75,7 +78,7 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
       {Object.keys(errors).length > 0 && !errors.form && <p className="error" role="alert">Nothing was saved. Fix the marked fields.</p>}
 
       {type === 'followup_logged' && <>
-        {field('channel', 'Channel', (p) => <select {...p}><option value="email">Email</option><option value="phone">Phone</option><option value="other">Other</option></select>)}
+        {field('channel', 'Channel', (p) => <select {...p} defaultValue="">{CHOOSE}<option value="email">Email</option><option value="phone">Phone</option><option value="other">Other</option></select>)}
         <fieldset className="radios">
           <legend>What happened?</legend>
           <label><input type="radio" name="replied" value="no" checked={!replied} onChange={() => setReplied(false)} /> Sent or called, no answer yet</label>
@@ -113,7 +116,8 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
 
       {type === 'dispute_recorded' && <>
         {field('reason', 'About', (p) => (
-          <select {...p} defaultValue={c.dispute?.reason}>
+          <select {...p} defaultValue={c.dispute?.reason ?? ''}>
+            {CHOOSE}
             {Object.entries(REASON_LABEL).map(([value, label]) => <option key={value} value={value}>{label[0]!.toUpperCase() + label.slice(1)}</option>)}
           </select>
         ))}
@@ -140,7 +144,7 @@ export function ActionForm({ type, title, prefill, c, today, onDirty, onCancel, 
       </>}
 
       {type === 'closed_without_payment' && <>
-        {field('reason', 'Reason', (p) => <select {...p}><option value="credit_note">Credit note issued</option><option value="reissued">Cancelled and reissued</option><option value="written_off">Written off by finance</option></select>)}
+        {field('reason', 'Reason', (p) => <select {...p} defaultValue="">{CHOOSE}<option value="credit_note">Credit note issued</option><option value="reissued">Cancelled and reissued</option><option value="written_off">Written off by finance</option></select>)}
         {noteField('Who approved it, and why?')}
       </>}
 

@@ -10,10 +10,12 @@ export interface CaseState {
   dispute: { reason: DisputeReason; checked: boolean; worked: boolean } | null
   promisedFor: ISODate | null
   /** `check_back` = we contacted the customer and are waiting; `planned` = work nobody has done yet. */
-  next: (NextAction & { kind: 'planned' | 'check_back' }) | null
+  next: (NextAction & { kind: 'planned' | 'check_back'; setOn: ISODate | null }) | null
   /** Follow-ups since the customer last engaged. */
   unanswered: number
   everContacted: boolean
+  /** The account manager finished an action and nothing newer has been recorded. */
+  managerReported: boolean
 }
 
 /** Replays an invoice's events. State is never stored, so it cannot disagree with the history. */
@@ -22,21 +24,22 @@ export function buildCase(invoice: Invoice, allEvents: CaseEvent[]): CaseState {
   const voidedIds = new Set(history.flatMap((e) => (e.type === 'voided' ? [e.targetId] : [])))
   const state: CaseState = {
     invoice, history, voidedIds,
-    settled: null, dispute: null, promisedFor: null, next: null, unanswered: 0, everContacted: false,
+    settled: null, dispute: null, promisedFor: null, next: null, unanswered: 0, everContacted: false, managerReported: false,
   }
 
   for (const event of history) {
     if (voidedIds.has(event.id)) continue
+    if (event.type !== 'voided') state.managerReported = event.type === 'action_completed' && state.next?.owner === 'account_manager'
     switch (event.type) {
       case 'followup_logged':
         state.everContacted = true
         state.unanswered = event.replied ? 0 : state.unanswered + 1
         state.next = event.checkBackOn
-          ? { kind: 'check_back', owner: 'operator', action: 'Check for a reply or payment', dueDate: event.checkBackOn }
+          ? { kind: 'check_back', owner: 'operator', action: 'Check for a reply or payment', dueDate: event.checkBackOn, setOn: event.at }
           : null
         break
       case 'action_planned':
-        state.next = { kind: 'planned', ...event.next }
+        state.next = { kind: 'planned', ...event.next, setOn: event.at }
         break
       case 'action_completed':
         if (state.dispute) state.dispute.worked = true

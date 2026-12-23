@@ -57,7 +57,10 @@ export function assess(c: CaseState, today: ISODate): Assessment {
   const amount = formatMoney(c.invoice.amountCents)
   const { next } = c
 
-  if (next && next.dueDate > today) {
+  // A later next action must not hide a promise that broke after that action was set.
+  const brokeSince = money === 'collectible' && c.promisedFor !== null && !!next?.setOn && next.setOn <= c.promisedFor
+
+  if (next && next.dueDate > today && !brokeSince) {
     const who = next.kind === 'check_back' ? 'reply' : next.owner === 'operator' ? 'your planned action' : 'account manager'
     return {
       ...base, tier: 'waiting', status: `Waiting for ${who} until ${formatDate(next.dueDate)}`,
@@ -143,6 +146,19 @@ export function assess(c: CaseState, today: ISODate): Assessment {
             relationship: 'The mistake may be ours. Check before asking for money or bringing in the account manager.',
           },
         }
+  }
+
+  // Without this, an escalation that was already done would be suggested again.
+  if (c.managerReported) {
+    return {
+      ...base, tier: isAtRisk(c, money, daysOverdue) ? 'act_first' : 'routine', status: 'Account manager reported back',
+      suggestion: { title: 'Read the result in the history and set the next step', form: 'action_planned' },
+      why: {
+        recoverability: recoverability(c, money, amount),
+        urgency: 'The account manager finished their action, but there is no payment date, dispute or next step yet.',
+        relationship: 'Build on what the account manager learned instead of starting again with a reminder.',
+      },
+    }
   }
 
   if (c.unanswered >= ESCALATE_AFTER_UNANSWERED) {
