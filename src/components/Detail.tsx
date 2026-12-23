@@ -65,6 +65,7 @@ export function Detail({ item, today, formSession, onRecord, onDirty, onBack }: 
         <p className="big-amount">{formatMoney(invoice.amountCents)}</p>
         <p className="facts">
           <span className={`status ${item.money} ${item.tier}`} data-testid="detail-status">{item.status}</span>
+          {item.brokenNote && <span>{item.brokenNote}</span>}
           <span>Due {formatDate(invoice.dueDate)}{!c.settled && `, ${plural(item.daysOverdue, 'day')} overdue`}</span>
         </p>
       </header>

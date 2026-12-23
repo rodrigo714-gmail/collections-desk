@@ -9,6 +9,8 @@ export interface CaseState {
   /** `worked` = someone finished an action on it, so there should be a result to record. */
   dispute: { reason: DisputeReason; checked: boolean; worked: boolean } | null
   promisedFor: ISODate | null
+  /** Earlier promises whose day passed before something replaced them. The current one is not counted here. */
+  brokenBefore: number
   /** Work nobody has done yet. Logging a follow-up does not finish it. */
   plan: (NextAction & { setOn: ISODate | null }) | null
   /** We contacted the customer and will look again on this day. */
@@ -28,7 +30,7 @@ export function buildCase(invoice: Invoice, allEvents: CaseEvent[]): CaseState {
   const voidedIds = new Set(history.flatMap((e) => (e.type === 'voided' ? [e.targetId] : [])))
   const state: CaseState = {
     invoice, history, voidedIds,
-    settled: null, dispute: null, promisedFor: null, plan: null, checkBack: null,
+    settled: null, dispute: null, promisedFor: null, brokenBefore: 0, plan: null, checkBack: null,
     unanswered: 0, everContacted: false, managerReported: false, managerTried: false,
   }
 
@@ -54,6 +56,7 @@ export function buildCase(invoice: Invoice, allEvents: CaseEvent[]): CaseState {
         break
       case 'promise_recorded':
         recordContact(state, true)
+        retirePromise(state, event.at)
         state.promisedFor = event.promisedFor
         state.plan = state.checkBack = null
         break
@@ -62,7 +65,7 @@ export function buildCase(invoice: Invoice, allEvents: CaseEvent[]): CaseState {
         // A new dispute makes an older promise or plan obsolete. An update to one leaves its plan alone.
         if (!state.dispute) state.plan = null
         state.dispute = { reason: event.reason, checked: event.checked, worked: false }
-        state.promisedFor = null
+        retirePromise(state, event.at)
         state.checkBack = null
         break
       case 'dispute_resolved':
@@ -83,6 +86,12 @@ export function buildCase(invoice: Invoice, allEvents: CaseEvent[]): CaseState {
     }
   }
   return state
+}
+
+/** A date changed in time was not broken. Without a day for the change we cannot tell, so we do not count it. */
+function retirePromise(state: CaseState, on: ISODate | null) {
+  if (state.promisedFor && on && on > state.promisedFor) state.brokenBefore++
+  state.promisedFor = null
 }
 
 function recordContact(state: CaseState, engaged: boolean) {

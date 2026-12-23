@@ -19,6 +19,8 @@ export interface Assessment {
   daysOverdue: number
   /** Short fact shown in the queue. */
   status: string
+  /** Broken promises the status does not already tell. Shown, but it does not change the order. */
+  brokenNote: string | null
   suggestion: { title: string; form: FormType; prefill?: NextAction } | null
   why: { recoverability: string; urgency: string; relationship: string } | null
 }
@@ -45,11 +47,13 @@ export function moneyState(c: CaseState, today: ISODate): MoneyState {
 export function assess(c: CaseState, today: ISODate): Assessment {
   const money = moneyState(c, today)
   const daysOverdue = Math.max(0, daysBetween(c.invoice.dueDate, today))
-  const base = { money, daysOverdue }
+  const isBroken = money === 'collectible' && c.promisedFor !== null
+  const broken = c.brokenBefore + (isBroken ? 1 : 0)
+  const base = { money, daysOverdue, brokenNote: broken > (isBroken ? 1 : 0) ? `${plural(broken, 'broken promise')} so far` : null }
 
   if (c.settled) {
     return {
-      ...base, tier: 'done', suggestion: null, why: null,
+      ...base, brokenNote: null, tier: 'done', suggestion: null, why: null,
       status: c.settled.kind === 'paid' ? `Paid ${formatDate(c.settled.on)}` : `Closed: ${CLOSE_LABEL[c.settled.reason]}`,
     }
   }
@@ -119,7 +123,9 @@ export function assess(c: CaseState, today: ISODate): Assessment {
       why: {
         recoverability: recoverability(c, money, amount),
         urgency: `The promise runs through ${formatDate(c.promisedFor!)}. If unpaid, it moves to Act first the next day.`,
-        relationship: 'They gave a date and have not missed it. Chasing now would question a promise they may keep.',
+        relationship: broken
+          ? `They gave a new date after ${plural(broken, 'broken promise')}. Wait for it, and check the bank that day.`
+          : 'They gave a date and have not missed it. Chasing now would question a promise they may keep.',
       },
     }
   }
@@ -219,7 +225,9 @@ export function assess(c: CaseState, today: ISODate): Assessment {
       why: {
         recoverability: recoverability(c, money, amount),
         urgency: `The promised day was ${formatDate(c.promisedFor)} and no payment is recorded.`,
-        relationship: 'They have engaged with us before, so refer to their own date and ask what happened.',
+        relationship: broken > 1
+          ? `They have missed ${broken} dates. Ask what changed before you accept another one.`
+          : 'They have engaged with us before, so refer to their own date and ask what happened.',
       },
     }
   }
