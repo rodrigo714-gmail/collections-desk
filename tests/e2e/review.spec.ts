@@ -113,11 +113,15 @@ test('reloading with a draft asks first', async ({ page }) => {
   expect(dialogs).toHaveLength(1)
 })
 
-test('an impossible date is named as such', async ({ page }) => {
+test('an impossible date is named as such', async ({ page, browserName }) => {
   await row(page, 'BROOK').click()
   await button(page, 'Record a payment promise').click()
   const date = page.getByLabel('Customer will pay on')
-  test.skip(await date.evaluate((e: HTMLInputElement) => e.type !== 'date'), 'This browser build has no date field')
+  // 12 December reads the same in both orders. Playwright's WebKit builds do not take typed dates at all.
+  await date.focus()
+  await page.keyboard.type('12122026')
+  test.skip(browserName === 'webkit' && await date.inputValue() !== '2026-12-12', 'Dates cannot be typed in this browser build')
+  await expect(date).toHaveValue('2026-12-12')
   // 31 February, typed month first or day first depending on the browser's region.
   for (const digits of ['02312027', '31022027']) {
     await date.fill('')

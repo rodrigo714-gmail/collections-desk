@@ -14,7 +14,7 @@ Direction, not a promise: there are no dates because nobody has used the prototy
 
 Start once operators agree with most of the picks.
 
-- **Broken promise count.** Today every new promise sends the invoice back to Waiting, even after several broken ones. Show the count, then decide with finance when it should escalate.
+- **A limit for broken promises.** The count is visible, but every new promise still sends the invoice back to Waiting. Decide with finance how many are too many, and what happens then.
 - **Partial payments and amount changes**, including how much of a disputed invoice is contested.
 - **The success metric in the app:** share of collectible cash received within 14 days of a completed follow-up.
 - **More than six invoices:** import from a spreadsheet, and check that the queue is still readable with a few hundred.

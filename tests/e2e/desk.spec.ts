@@ -9,7 +9,8 @@ test('Aster and Brook lead to different actions, and Aster’s next action survi
   await row(page, 'BROOK').click()
   await expect(page.getByRole('region', { name: 'Suggested action' })).toContainText('Send a first, friendly reminder')
 
-  await row(page, 'ASTER').click()
+  // By link: on a phone the queue is hidden while an invoice is open.
+  await page.goto('./#ASTER')
   await expect(page.getByRole('region', { name: 'Suggested action' })).toContainText('Route the dispute to the account manager')
   await page.getByRole('button', { name: 'Set next action or owner' }).first().click()
   await expect(page.getByLabel('Owner', { exact: true })).toHaveValue('account_manager')
@@ -125,4 +126,15 @@ test('fits a phone without sideways scrolling', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Back to queue' }).click()
   await expect(row(page, 'GROVE')).toBeVisible()
+})
+
+test('a new date after a broken promise waits, and the broken one stays visible', async ({ page }) => {
+  await row(page, 'DUNE').click()
+  await page.getByRole('button', { name: 'Record a new promise' }).click()
+  await page.getByLabel('Customer will pay on').fill('2026-12-18')
+  await save(page)
+  await page.reload()
+  await expect(page.getByTestId('detail-status')).toHaveText('Promised in 4 days')
+  await expect(page.getByRole('region', { name: 'Suggested action' })).toContainText('a new date after 1 broken promise')
+  await expect(row(page, 'DUNE')).toContainText('Promised in 4 days, 1 broken promise so far')
 })
